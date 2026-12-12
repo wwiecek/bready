@@ -5,7 +5,7 @@ for (script in c("prepare", "prepare_inputs", "score", "weight_scores",
   source(paste0("R/", script, ".R"), local = new.env())
 }
 source("replication/validate.R", local = new.env())
-for (page in c("review", "weights", "sunburst")) {
+for (page in c("review", "weights", "weight-wheel")) {
   rmarkdown::render(paste0("replication/", page, ".Rmd"),
                     knit_root_dir = getwd(), quiet = TRUE, envir = new.env())
 }

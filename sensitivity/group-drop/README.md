@@ -2,13 +2,15 @@
 
 Open the [sensitivity report](../../sensitivity-report.html) to compare the eight
 removal experiments and [four weight uncertainty scenarios](../weight-uncertainty/README.md).
-[A copy](review.html) is also available in this folder.
-A0–A2 offer four target removal rates and five central intervals. A3–A4 show
-the largest fall and rise across topic omissions, and A6–A7 do the same for
-omissions of topic-pillar pairs. The statistic
-beside each plot summarises each country's maximum absolute rank change over
-all draws or scenarios in that view. The table shows the median and maximum
-across countries. For A5, these summaries use the selected pillar.
+A0 and A1 offer four target removal rates. A2 offers 20%, 30% and 40%.
+A0–A2 and B1–B4 offer five central intervals. A3–A4 show the largest fall and
+rise across topic omissions, and A6–A7 do the same for omissions of topic-pillar
+pairs. The second chart shows three central rank intervals for the baseline top
+20, or the resulting ranks for each single-pillar omission.
+
+The table, CSV and chart statistics take the median and maximum absolute
+rank change across all 101 countries in each draw or scenario, then average
+the two measures separately. For A5, each pillar uses its single scenario.
 The two summary tables share a [CSV](robustness.csv) with one row per
 experiment and removal setting. The score gap in the CSV is the largest
 baseline gap among pairs whose ordering was preserved in at most 95% of
@@ -20,7 +22,7 @@ From the RStudio project root, using the saved replication scores:
 Rscript -e 'source("sensitivity/group-drop/run.R"); run_drop_experiments()'
 ```
 
-Generate the additional 10%, 30% and 40% variants for A0–A2:
+Generate the 10%, 30% and 40% variants for A0 and A1, and 30% and 40% for A2:
 
 ```sh
 Rscript -e 'source("sensitivity/group-drop/run.R"); run_drop_variants()'
@@ -30,8 +32,7 @@ After generating the removal and weight uncertainty draws, regenerate the
 standalone review:
 
 ```sh
-Rscript -e 'rmarkdown::render("sensitivity/group-drop/review.Rmd", knit_root_dir = getwd())'
-cp sensitivity/group-drop/review.html sensitivity-report.html
+Rscript -e 'rmarkdown::render("sensitivity/group-drop/review.Rmd", output_file = "sensitivity-report.html", output_dir = getwd(), knit_root_dir = getwd())'
 ```
 
 | Experiment | Removal | Draws |
@@ -50,8 +51,7 @@ groups in each topic–pillar for the original 20% runs. The additional variants
 round the total number of groups removed across the 30 cells. Each cell removes
 either the floor or ceiling of its target count. The extra removals are allocated
 to distinct cells at random, with probabilities proportional to the fractional
-remainders. This makes a 10% category removal possible even though every cell
-has at most four categories. A3–A7 enumerate all combinations. A7 includes
+remainders. A3–A7 enumerate all combinations. A7 includes
 topic-pillar pairs that share a topic or pillar.
 
 The same selections and nominal weight changes apply to every country.

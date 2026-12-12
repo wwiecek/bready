@@ -1,5 +1,5 @@
 ---
-title: "B-READY 2025 weight wheel"
+title: "Weight wheel"
 output:
   html_document:
     self_contained: true
@@ -83,7 +83,7 @@ to expand a branch. The centre takes you back up one level.
 
 <div class="wheel-layout">
   <div class="wheel-figure">
-    <canvas id="weight-wheel" role="img" aria-label="Sunburst of the B-READY weights. Use the branch list to navigate by keyboard."></canvas>
+    <canvas id="weight-wheel" role="img" aria-label="B-READY weight wheel. Use the branch list to navigate by keyboard."></canvas>
     <div id="wheel-key" class="wheel-key" hidden><div></div><div><span>0</span><span>Score out of 100</span><span>100</span></div></div>
   </div>
   <section class="wheel-panel" aria-label="Selected branch">
@@ -155,7 +155,7 @@ stopifnot(!anyNA(economy_data$overall))
 payload <- list(components = components, economies = economy_data)
 json <- jsonlite::toJSON(payload, auto_unbox = TRUE, digits = 10, na = "null")
 cat('<script type="application/json" id="wheel-data">', json, '</script>', sep = "")
-for (file in c("js/sunburst.js", "replication/sunburst-page.js")) {
+for (file in c("js/sunburst.js", "replication/weight-wheel.js")) {
   cat('<script>', readr::read_file(file), '</script>', sep = "\n")
 }
 ```

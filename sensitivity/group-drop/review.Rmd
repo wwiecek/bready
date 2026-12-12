@@ -9,8 +9,6 @@ output:
 ---
 
 ```{r setup, include=FALSE}
-library(ggplot2)
-
 knitr::opts_chunk$set(echo = FALSE, message = FALSE)
 experiment_names <- c(A0 = "Indicators", A1 = "Subcategories", A2 = "Categories",
                       A3 = "One topic", A4 = "Two topics", A5 = "One pillar",
@@ -30,13 +28,14 @@ files <- setNames(lapply(experiments, function(id) {
   }
   original <- file.path("data/group-drop", paste0(id, ".rds"))
   if (!id %in% removal_experiments) return(c(all = original))
-  paths <- file.path("data/group-drop/variants", sprintf("%s-%s.rds", id, rates))
-  paths[rates == 20] <- original
-  setNames(paths, rates)
+  settings <- if (id == "A2") rates[rates != 10] else rates
+  paths <- file.path("data/group-drop/variants", sprintf("%s-%s.rds", id, settings))
+  paths[settings == 20] <- original
+  setNames(paths, settings)
 }), experiments)
 baseline <- readRDS(files$A0[["20"]])$baseline
 baseline <- baseline[order(baseline$rank, baseline$iso3), ]
-position <- seq_len(nrow(baseline))
+top <- seq_len(20)
 
 score_gap_cutoff <- function(pairs, ordering) {
   max(c(0, pairs$score_gap[which(pairs$score_gap > 0 & ordering <= 0.95)]))
@@ -70,26 +69,36 @@ views$A5 <- setNames(lapply(seq_along(pillars), function(pillar) {
 intervals <- lapply(views[interval_experiments], function(by_rate) lapply(by_rate, function(view) {
   setNames(lapply(levels, function(level) {
     tails <- (1 + c(-1, 1) * level / 100) / 2
-    bounds <- t(apply(view$changes, 2, quantile, tails))
-    data.frame(position, low = bounds[, 1], high = bounds[, 2],
-               mean = colMeans(view$changes))
+    bounds <- apply(view$changes, 2, quantile, tails)
+    list(low = bounds[1, ], high = bounds[2, ])
   }), levels)
 }))
 
-extremes <- lapply(views[bar_experiments], function(experiment) {
-  draws <- experiment$all$changes
-  rbind(
-    data.frame(position, change = pmin(0, apply(draws, 2, min))),
-    data.frame(position, change = pmax(0, apply(draws, 2, max)))
-  )
+extremes <- lapply(views[c(bar_experiments, "A5")], function(by_setting) {
+  lapply(by_setting, function(view) {
+    list(low = pmin(0, apply(view$changes, 2, min)),
+         high = pmax(0, apply(view$changes, 2, max)))
+  })
 })
+
 metrics <- lapply(views, function(experiment) lapply(experiment, function(view) {
-  maximum <- apply(abs(view$changes), 2, max)
-  list(n = nrow(view$changes), mean = mean(maximum), median = median(maximum),
-       maximum = max(maximum), cutoff = view$cutoff,
+  changes <- abs(view$changes)
+  list(n = nrow(changes),
+       median = mean(apply(changes, 1, median)),
+       maximum = mean(apply(changes, 1, max)),
+       cutoff = view$cutoff,
        groupPercent = if (!is.null(view$group_fraction)) {
          scales::percent(view$group_fraction, accuracy = 0.1)
        })
+}))
+
+top_ranks <- lapply(views, function(experiment) lapply(experiment, function(view) {
+  ranks <- sweep(-view$changes[, top, drop = FALSE], 2, baseline$rank[top], "+")
+  if (nrow(ranks) == 1) return(list(rank = as.numeric(ranks)))
+  setNames(lapply(c(80, 90, 95), function(level) {
+    bounds <- apply(ranks, 2, quantile, (1 + c(-1, 1) * level / 100) / 2)
+    list(low = bounds[1, ], high = bounds[2, ])
+  }), c(80, 90, 95))
 }))
 
 summary_rows <- do.call(rbind, lapply(experiments, function(id) {
@@ -108,9 +117,8 @@ summary_rows <- do.call(rbind, lapply(experiments, function(id) {
                weight_uncertainty = if (perturbed) experiment_names[[id]] else NA_character_,
                method = if (sampled || perturbed) "Monte Carlo" else "Enumeration",
                draws_or_scenarios = values$n,
-               mean_max_absolute_rank_change = values$mean,
-               median_max_absolute_rank_change = values$median,
-               max_absolute_rank_change = values$maximum,
+               mean_median_absolute_rank_change = values$median,
+               mean_max_absolute_rank_change = values$maximum,
                score_gap_cutoff_95 = values$cutoff)
   }))
 }))
@@ -118,62 +126,14 @@ write.csv(summary_rows, "sensitivity/group-drop/robustness.csv",
           row.names = FALSE, na = "")
 
 interval_max <- vapply(intervals, function(settings) {
-  max(vapply(settings, function(options) {
-    max(abs(c(options[["99"]]$low, options[["99"]]$high)))
-  }, numeric(1)))
+  max(abs(unlist(lapply(settings, function(options) options[["99"]]))))
 }, numeric(1))
-removal_bound <- 5 * ceiling(max(
-  interval_max[removal_experiments],
-  abs(vapply(extremes, function(panel) range(panel$change), numeric(2))),
-  abs(pillar_changes)
-) / 5)
+removal_bound <- 5 * ceiling(max(interval_max[removal_experiments],
+                                 abs(unlist(extremes))) / 5)
 weight_bound <- 5 * ceiling(max(interval_max[weight_experiments]) / 5)
-
-ink <- "#19303d"
-teal <- "#087e7d"
-light <- "#a6d7d1"
-fall <- "#ba5755"
-rank_grid <- function(y_bound) list(
-  geom_vline(xintercept = seq(5.5, max(position), 10),
-             colour = "#647c8365", linewidth = 0.42),
-  geom_vline(xintercept = seq(10.5, max(position), 10),
-             colour = "#506b7480", linewidth = 0.58),
-  scale_x_continuous(breaks = position, labels = baseline$iso3,
-                     minor_breaks = seq(0.5, max(position) + 0.5)),
-  scale_y_continuous(breaks = seq(-y_bound, y_bound, 5),
-                     minor_breaks = seq(-y_bound, y_bound)),
-  coord_fixed(xlim = c(0.5, max(position) + 0.5),
-              ylim = c(-y_bound - 0.5, y_bound + 0.5), expand = FALSE),
-  labs(x = "Countries in baseline rank order", y = "Change in rank (places)"),
-  theme_minimal(base_size = 14, base_family = "sans"),
-  theme(text = element_text(colour = ink),
-        axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5, size = 9.5),
-        axis.text.y = element_text(colour = "#526a75"),
-        axis.title.x = element_text(margin = margin(t = 10)),
-        axis.title.y = element_text(margin = margin(r = 10)),
-        panel.ontop = TRUE, panel.background = element_blank(),
-        panel.grid.major.x = element_blank(),
-        panel.grid.major.y = element_line(colour = "#647c8350", linewidth = 0.32),
-        panel.grid.minor = element_line(colour = "#647c8328", linewidth = 0.24),
-        plot.margin = margin(7, 11, 5, 6))
-)
-
-interval_plot <- function(data, y_bound) {
-  ggplot(data, aes(position)) +
-    geom_rect(aes(xmin = position - 0.5, xmax = position + 0.5,
-                  ymin = low, ymax = high), fill = light) +
-    geom_hline(yintercept = 0, colour = "#647784", linewidth = 0.42) +
-    geom_point(aes(y = mean), colour = "#07565c", size = 1.15) +
-    rank_grid(y_bound)
-}
-
-bar_plot <- function(data) {
-  ggplot(subset(data, change != 0), aes(position, change, fill = change > 0)) +
-    geom_col(width = 0.75, show.legend = FALSE) +
-    geom_hline(yintercept = 0, colour = "#647784", linewidth = 0.4) +
-    scale_fill_manual(values = c("TRUE" = teal, "FALSE" = fall)) +
-    rank_grid(removal_bound)
-}
+means <- lapply(views[interval_experiments], function(experiment) {
+  lapply(experiment, function(view) colMeans(view$changes))
+})
 ```
 
 <style>
@@ -193,39 +153,51 @@ h1 { font-size: clamp(1.9rem, 4vw, 3rem); line-height: 1.13; letter-spacing: -.0
   margin: 0 0 8px; }
 h2 { margin: 0 0 5px; font-size: 1.28rem; }
 p { margin: 0; }
-.controls { margin: 14px 0; padding: 12px 15px; display: grid; gap: 10px;
-  background: #e4efee; border: 1px solid var(--border); border-radius: 9px; }
-.options { display: flex; gap: 5px 8px; flex-wrap: wrap; align-items: center; }
-#experiments { display: grid; gap: 8px; }
-.options strong { font-size: .9rem; margin-right: 4px; }
+.plot-title { margin-top: 22px; }
+.explorer { display: grid; grid-template-columns: 228px minmax(0, 1fr);
+  gap: 14px; align-items: start; }
+.controls { position: sticky; top: 10px; display: grid; gap: 12px;
+  padding: 12px; background: #e4efee; border: 1px solid var(--border); border-radius: 9px; }
+.controls h3 { margin: 0 0 4px; font-size: .9rem; }
+.options { display: flex; gap: 4px; flex-wrap: wrap; }
+.removals { display: grid; }
+.options strong { flex: 0 0 100%; font-size: .85rem; }
 button { font: inherit; color: var(--ink); background: white; cursor: pointer;
-  border: 1px solid #8da9aa; padding: 5px 10px; border-radius: 5px; font-size: .92rem; }
+  border: 1px solid #8da9aa; padding: 3px 6px; border-radius: 5px; font-size: .82rem; }
+.removals button { text-align: left; }
 button[aria-pressed="true"] { color: white; background: #096769; border-color: #096769; }
 :focus-visible { outline: 2px solid #087e7d; outline-offset: 3px; }
-.chart { padding: 15px 18px 9px; background: white; border: 1px solid var(--border);
-  border-radius: 10px; }
-.chart-heading { display: flex; gap: 8px 28px; flex-wrap: wrap;
+.charts { display: grid; gap: 14px; min-width: 0; }
+.chart { padding: 13px 15px; background: white; border: 1px solid var(--border);
+  border-radius: 10px; min-width: 0; }
+.chart-heading { display: flex; gap: 8px 22px; flex-wrap: wrap;
   align-items: start; justify-content: space-between; }
-.chart-heading > div:first-child { flex: 1 1 405px; }
-#caption { color: var(--muted); max-width: 94ch; }
-.statistics { min-width: min(285px, 100%); padding: 12px 16px; background: #e7f2f1;
+.chart-heading > div:first-child { flex: 1 1 275px; }
+#caption, .chart-note { color: var(--muted); font-size: .9rem; }
+.statistics { padding: 8px 12px; background: #e7f2f1;
   border: 1px solid #c8dfdc; border-radius: 8px; }
-.statistics h3 { margin: 0 0 6px; font-size: 1rem; }
-.statistics dl { display: flex; flex-wrap: wrap; gap: 3px 18px; margin: 0 0 3px; }
-.statistics dt, .statistics p { color: var(--muted); font-size: .85rem; }
-.statistics dd { margin: 0; color: #096769; font-size: 1.45rem; line-height: 1.2;
+.statistics h3 { margin: 0 0 2px; font-size: .89rem; }
+.statistics dl { display: flex; flex-wrap: wrap; gap: 14px; margin: 0; }
+.statistics dt { color: var(--muted); font-size: .8rem; }
+.statistics dd { margin: 0; color: #096769; font-size: 1.25rem; line-height: 1.1;
   font-variant-numeric: tabular-nums; font-weight: 700; }
-.legend { display: flex; gap: 6px 14px; margin-top: 6px; color: var(--muted);
-  font-size: .87rem; }
-.legend p { display: flex; gap: 6px 14px; }
-.swatch { display: inline-block; width: .9em; height: .7em; margin-right: .3em; }
+.legend { display: flex; flex-wrap: wrap; gap: 3px 12px; margin-top: 6px;
+  color: var(--muted); font-size: .84rem; }
+.swatch { display: inline-block; width: .85em; height: .7em; margin-right: .3em; }
 .swatch.rise { background: #087e7d; }
 .swatch.fall { background: #ba5755; }
-.plot-title { margin-top: 22px; }
-.plot-scroll { overflow-x: auto; margin-top: 5px; }
-.plot-scroll img { display: block; width: 100%; min-width: 1160px; height: auto; }
-[hidden], .plot-scroll img[hidden] { display: none; }
-.scroll-note { display: none; margin-top: 5px; color: var(--muted); font-size: .85rem; }
+.swatch.i95 { background: #cee8e5; }
+.swatch.i90 { background: #8dc9c3; }
+.swatch.i80, .swatch.result { background: #459e98; }
+.swatch.baseline { background: #19303d; width: .55em; height: .55em;
+  margin: 0 .45em .06em .12em; transform: rotate(45deg); }
+.swatch.result { border-radius: 50%; width: .65em; }
+.plot-scroll { overflow-x: auto; margin-top: 6px; }
+.plot-scroll svg { display: block; width: 100%; height: auto; }
+#rank-chart { min-width: 990px; }
+#top-chart { min-width: 530px; max-width: 720px; margin-inline: auto; }
+[hidden] { display: none !important; }
+.scroll-note { display: none; color: var(--muted); font-size: .85rem; }
 .summary { margin-top: 18px; }
 .summary > p { margin-bottom: 11px; color: var(--muted); }
 .summary a { color: #096769; font-weight: 650; }
@@ -260,7 +232,12 @@ button[aria-pressed="true"] { color: white; background: #096769; border-color: #
 .methodology table { border-collapse: collapse; margin: 10px 0; font-size: .9rem; }
 .methodology th, .methodology td { padding: 6px 8px; border-bottom: 1px solid var(--border); }
 .methodology th { background: #e3efee; }
-@media (max-width: 1250px) { .scroll-note { display: block; } }
+@media (max-width: 1290px) { .scroll-note { display: block; } }
+@media (max-width: 750px) {
+  .explorer { grid-template-columns: 1fr; }
+  .controls { position: static; }
+  .removals { display: flex; }
+}
 @media (max-width: 960px) { .summary-panels { grid-template-columns: 1fr; } }
 @media (max-width: 620px) {
   body { padding: 12px; }
@@ -269,6 +246,7 @@ button[aria-pressed="true"] { color: white; background: #096769; border-color: #
 }
 </style>
 
+```{=html}
 <header>
 <h1>B-READY 2025 sensitivity report</h1>
 <p>How scores and rankings respond to removing components or varying their weights.</p>
@@ -278,6 +256,7 @@ button[aria-pressed="true"] { color: white; background: #096769; border-color: #
 <a href="#weight-methodology">Weight uncertainty methodology</a>
 </div>
 </header>
+```
 
 <section id="robustness" class="summary" aria-label="Summary tables">
 <div class="summary-panels">
@@ -293,8 +272,10 @@ robustness_table <- function(title, description, unit, display_values) {
   }
   sample_rows <- lapply(removal_experiments, function(id) {
     rows <- subset(sampled, experiment == id)
-    tags$tr(row_label(id, rows$removal[1]),
-            lapply(display_values(rows), tags$td))
+    values <- display_values(rows)[match(rates, rows$target_percent)]
+    tags$tr(row_label(id, rows$removal[1]), lapply(values, function(value) {
+      if (is.na(value)) tags$td(`aria-label` = "Unavailable", "—") else tags$td(value)
+    }))
   })
   scenario_rows <- function(rows, name_column) {
     lapply(seq_len(nrow(rows)), function(i) {
@@ -335,12 +316,11 @@ robustness_table <- function(title, description, unit, display_values) {
 }
 tables <- htmltools::tagList(
   robustness_table(
-    "What is the median (maximal) magnitude of change in rankings?",
-    paste("Find each country’s largest absolute rank change across the draws or scenarios.",
-          "Each cell reports the median (maximum) of those 101 values."),
+    "How much do country rankings typically change?",
+    "Median (maximum) absolute rank change across countries, averaged over draws/scenarios.",
     "Places", function(rows) {
-      sprintf("%g (%g)", rows$median_max_absolute_rank_change,
-              rows$max_absolute_rank_change)
+      sprintf("%.1f (%.1f)", rows$mean_median_absolute_rank_change,
+              rows$mean_max_absolute_rank_change)
     }
   ),
   robustness_table(
@@ -369,11 +349,13 @@ cat(readLines("sensitivity/weight-uncertainty/methodology.md"), sep = "\n")
 </div>
 </section>
 
+```{=html}
 <h2 class="plot-title" id="plot-title">How far do countries move?</h2>
-<div class="controls">
+<div class="explorer">
+<aside class="controls" aria-label="Chart controls">
 <div id="experiments">
-<h2>Remove ...</h2>
-<div class="options" role="group" aria-label="Removal experiments">
+<h3>Remove …</h3>
+<div class="options removals" role="group" aria-label="Removal experiments">
   <button type="button" value="A0" aria-pressed="true">A0 · Indicators</button>
   <button type="button" value="A1" aria-pressed="false">A1 · Subcategories</button>
   <button type="button" value="A2" aria-pressed="false">A2 · Categories</button>
@@ -385,7 +367,7 @@ cat(readLines("sensitivity/weight-uncertainty/methodology.md"), sep = "\n")
   <button type="button" value="A6" aria-pressed="false">A6 · One topic-pillar pair</button>
   <button type="button" value="A7" aria-pressed="false">A7 · Two topic-pillar pairs</button>
 </div>
-<h2>Vary weights</h2>
+<h3 style="margin-top: 9px">Vary weights</h3>
 <div class="options" role="group" aria-label="Weight uncertainty experiments">
   <button type="button" value="B1" aria-pressed="false">B1: Mild</button>
   <button type="button" value="B2" aria-pressed="false">B2: Moderate</button>
@@ -408,8 +390,9 @@ cat(readLines("sensitivity/weight-uncertainty/methodology.md"), sep = "\n")
   <button type="button" value="95" aria-pressed="false">95%</button>
   <button type="button" value="99" aria-pressed="false">99%</button>
 </div>
-</div>
+</aside>
 
+<div class="charts">
 <section class="chart" aria-labelledby="chart-title">
 <div class="chart-heading">
 <div>
@@ -421,125 +404,52 @@ cat(readLines("sensitivity/weight-uncertainty/methodology.md"), sep = "\n")
 </div>
 </div>
 <div class="statistics" aria-live="polite">
-<h3>Largest absolute rank change</h3>
+<h3>Absolute rank change across countries</h3>
 <dl>
 <div><dt>Median</dt><dd id="median-max"></dd></div>
 <div><dt>Maximum</dt><dd id="maximum-max"></dd></div>
-<div><dt>Mean</dt><dd id="mean-max"></dd></div>
+
 </dl>
-<p>Across `r nrow(baseline)` countries</p>
+<p class="chart-note" id="rank-stat-note">Averaged over draws</p>
 </div>
 </div>
 <p class="scroll-note">Scroll the chart horizontally to see all country codes.</p>
 <div class="plot-scroll" tabindex="0" role="region" aria-label="Rank change chart">
 
-```{r charts, results="asis"}
-png_path <- tempfile(fileext = ".png")
-write_plot <- function(plot, id, setting, option, description) {
-  height <- if (id %in% weight_experiments) {
-    max(7.4, 0.65 + 14 * (2 * weight_bound + 1) / nrow(baseline))
-  } else 7.4
-  ggsave(png_path, plot, width = 14.8, height = height, dpi = 115, bg = "white")
-  img <- htmltools::tags$img(
-    src = knitr::image_uri(png_path), alt = description,
-    `data-experiment` = id, `data-setting` = setting, `data-option` = option,
-    hidden = if (!(id == "A0" && setting == "20" && option == "90")) NA
-  )
-  cat(as.character(img), "\n")
-}
-for (id in names(intervals)) {
-  bound <- if (id %in% weight_experiments) weight_bound else removal_bound
-  for (rate in names(intervals[[id]])) {
-    for (level in names(intervals[[id]][[rate]])) {
-      label <- if (rate == "all") experiment_names[[id]] else paste0(rate, "% removal")
-      write_plot(interval_plot(intervals[[id]][[rate]][[level]], bound), id, rate, level,
-                 sprintf("%s, %s: central %s%% rank interval and mean.", id, label, level))
-    }
-  }
-}
-for (id in names(extremes)) {
-  write_plot(bar_plot(extremes[[id]]), id, "all", "bars",
-             sprintf("%s: largest fall and rise in rank for each country.", id))
-}
-for (pillar in seq_along(pillars)) {
-  data <- data.frame(position, change = pillar_changes[as.character(pillar), ])
-  write_plot(bar_plot(data), "A5", as.character(pillar), "bars",
-             sprintf("Rank changes after dropping %s.", pillars[pillar]))
-}
-unlink(png_path)
-```
-
+<svg id="rank-chart" viewBox="0 0 1150 405" role="img" aria-labelledby="rank-svg-title"></svg>
 </div>
 </section>
 
-```{r metrics, results="asis"}
-cat('<script id="rank-metrics" type="application/json">',
-    jsonlite::toJSON(metrics, auto_unbox = TRUE, digits = NA), '</script>')
+<section class="chart" aria-labelledby="top-title">
+<h2 id="top-title">Where might the top 20 countries rank?</h2>
+<p class="chart-note">The 20 highest-ranked countries at baseline. Ranks are among all 101 countries.</p>
+<div class="legend">
+<span><i class="swatch baseline"></i>Baseline rank</span>
+<span id="top-interval-legend">
+  <i class="swatch i95"></i>95% &nbsp;
+  <i class="swatch i90"></i>90% &nbsp;
+  <i class="swatch i80"></i>80% central intervals
+</span>
+<span id="top-result-legend" hidden><i class="swatch result"></i>Rank after removal</span>
+<span id="top-overflow" hidden>→ Extends beyond rank 25</span>
+</div>
+<div class="plot-scroll" tabindex="0" role="region" aria-label="Top 20 rank chart">
+<svg id="top-chart" viewBox="0 0 690 650" role="img" aria-labelledby="top-svg-title"></svg>
+</div>
+</section>
+</div>
+</div>
+
 ```
 
-<script>
-(() => {
-  const controls = {
-    experiments: "A0", removal: "20", interval: "90"
-  };
-  const metrics = JSON.parse(document.getElementById("rank-metrics").textContent);
-  const plots = document.querySelectorAll("img[data-experiment]");
-  const title = document.getElementById("chart-title");
-  const caption = document.getElementById("caption");
-  const pillarNames = ["Regulatory Framework", "Public Services", "Operational Efficiency"];
-
-  function activeLabel(group) {
-    return document.querySelector("#" + group + " [aria-pressed=true]").textContent.trim();
-  }
-
-  function update() {
-    const [id, pillarSetting] = controls.experiments.split(".");
-    const sampled = ["A0", "A1", "A2"].includes(id);
-    const perturbed = id.startsWith("B");
-    const pillar = id === "A5";
-    const setting = sampled ? controls.removal : pillar ? pillarSetting : "all";
-    const option = sampled || perturbed ? controls.interval : "bars";
-    const values = metrics[id][setting];
-    document.getElementById("removal").hidden = !sampled;
-    document.getElementById("interval").hidden = !(sampled || perturbed);
-    document.getElementById("bar-legend").hidden = sampled || perturbed;
-    title.textContent = activeLabel("experiments");
-    if (sampled) {
-      const group = {A0: "indicators", A1: "subcategories", A2: "categories"}[id];
-      caption.textContent = "The central " + option + "% of rank changes, with dots for means. Each of " +
-        values.n.toLocaleString("en-GB") + " draws removes " + values.groupPercent +
-        " of eligible " + group + " across the 30 topic-pillar pairs. Positive values mean a rise in rank.";
-    } else if (perturbed) {
-      caption.textContent = "The central " + option + "% of rank changes across " +
-        values.n.toLocaleString("en-GB") + " draws, with dots for means. All countries " +
-        "share the same weights in each draw. B1–B4 share a vertical scale.";
-    } else if (pillar) {
-      caption.textContent = "Rank changes after removing the " + pillarNames[Number(setting) - 1] + " pillar" +
-        " across all topics.";
-    } else {
-      caption.textContent = "Bars show each country’s largest fall and largest rise in rank across " +
-        values.n + " scenarios. A bar appears only if the country moved in that direction.";
-    }
-    document.getElementById("mean-max").textContent = values.mean.toFixed(2);
-    document.getElementById("median-max").textContent = values.median;
-    document.getElementById("maximum-max").textContent = values.maximum;
-    plots.forEach(plot => {
-      plot.hidden = plot.dataset.experiment !== id || plot.dataset.setting !== setting ||
-        plot.dataset.option !== option;
-    });
-  }
-
-  Object.keys(controls).forEach(group => {
-    const buttons = document.querySelectorAll("#" + group + " button");
-    buttons.forEach(button => button.addEventListener("click", () => {
-      controls[group] = button.value;
-      buttons.forEach(item => item.setAttribute("aria-pressed", item === button));
-      update();
-    }));
-  });
-  document.querySelector('a[href="#weight-methodology"]').addEventListener("click", () => {
-    document.getElementById("weight-methodology").open = true;
-  });
-  update();
-})();
-</script>
+```{r plot-data, results="asis"}
+cat('<script id="rank-data" type="application/json">',
+    jsonlite::toJSON(list(metrics = metrics, intervals = intervals, means = means,
+                         extremes = extremes, top = top_ranks,
+                         countries = baseline[c("iso3", "economy", "rank")],
+                         removalBound = removal_bound, weightBound = weight_bound,
+                         pillars = pillars), auto_unbox = TRUE, digits = 8),
+    '</script>')
+cat("<script>", paste(readLines("sensitivity/group-drop/charts.js"), collapse = "\n"),
+    "</script>")
+```

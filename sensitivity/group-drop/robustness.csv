@@ -1,24 +1,23 @@
-"experiment","removal","target_percent","pillar","weight_uncertainty","method","draws_or_scenarios","mean_max_absolute_rank_change","median_max_absolute_rank_change","max_absolute_rank_change","score_gap_cutoff_95"
-"A0","Indicators",10,,,"Monte Carlo",10000,8.45544554455446,9,16,2.31293197920269
-"A0","Indicators",20,,,"Monte Carlo",10000,11.6831683168317,12,19,3.04305695496273
-"A0","Indicators",30,,,"Monte Carlo",10000,14.3960396039604,15,24,3.9262882282726
-"A0","Indicators",40,,,"Monte Carlo",10000,17.039603960396,18,26,4.35582958052545
-"A1","Subcategories",10,,,"Monte Carlo",10000,9.51485148514852,10,18,2.37180041808477
-"A1","Subcategories",20,,,"Monte Carlo",10000,12.3762376237624,13,22,3.04305695496273
-"A1","Subcategories",30,,,"Monte Carlo",10000,15.960396039604,17,26,3.98290664732897
-"A1","Subcategories",40,,,"Monte Carlo",10000,18.5841584158416,19,30,4.48464519005435
-"A2","Categories",10,,,"Monte Carlo",10000,9.93069306930693,10,18,2.78761830975804
-"A2","Categories",20,,,"Monte Carlo",10000,9.79207920792079,10,18,2.54313846192202
-"A2","Categories",30,,,"Monte Carlo",10000,16.2772277227723,16,26,5.15273677561633
-"A2","Categories",40,,,"Monte Carlo",10000,19.2079207920792,20,27,5.51392057604105
-"A3","One topic",,,,"Enumeration",10,5.2970297029703,5,16,4.58762616951451
-"A4","Two topics",,,,"Enumeration",45,9.10891089108911,9,20,5.20773978733466
-"A5","Regulatory Framework",,1,,"Enumeration",1,3.56435643564356,3,12,5.65376238209679
-"A5","Public Services",,2,,"Enumeration",1,5.22772277227723,4,17,7.23913288851077
-"A5","Operational Efficiency",,3,,"Enumeration",1,4.89108910891089,5,15,6.05889785682167
-"A6","One topic-pillar pair",,,,"Enumeration",30,3.77227722772277,4,11,1.70414424542092
-"A7","Two topic-pillar pairs",,,,"Enumeration",435,6.35643564356436,6,13,2.27956160838881
-"B1",,,,"Mild","Monte Carlo",10000,10.029702970297,10,17,2.39010489237153
-"B2",,,,"Moderate","Monte Carlo",10000,16.8415841584158,17,29,3.9262882282726
-"B3",,,,"Strong","Monte Carlo",10000,41.970297029703,42,68,9.34017103944311
-"B4",,,,"Hierarchical","Monte Carlo",10000,36.6039603960396,35,64,8.26250938351493
+"experiment","removal","target_percent","pillar","weight_uncertainty","method","draws_or_scenarios","mean_median_absolute_rank_change","mean_max_absolute_rank_change","score_gap_cutoff_95"
+"A0","Indicators",10,,,"Monte Carlo",10000,1.066,6.9033,2.31293197920269
+"A0","Indicators",20,,,"Monte Carlo",10000,1.5309,9.4684,3.04305695496273
+"A0","Indicators",30,,,"Monte Carlo",10000,2.0223,11.5805,3.9262882282726
+"A0","Indicators",40,,,"Monte Carlo",10000,2.3451,13.342,4.35582958052545
+"A1","Subcategories",10,,,"Monte Carlo",10000,1.136,7.9436,2.37180041808477
+"A1","Subcategories",20,,,"Monte Carlo",10000,1.7229,10.1905,3.04305695496273
+"A1","Subcategories",30,,,"Monte Carlo",10000,2.1976,12.6929,3.98290664732897
+"A1","Subcategories",40,,,"Monte Carlo",10000,2.6567,14.6711,4.48464519005435
+"A2","Categories",20,,,"Monte Carlo",10000,1.3577,8.9033,2.54313846192202
+"A2","Categories",30,,,"Monte Carlo",10000,2.3701,13.5028,5.15273677561633
+"A2","Categories",40,,,"Monte Carlo",10000,2.8382,15.4956,5.51392057604105
+"A3","One topic",,,,"Enumeration",10,1.2,9,4.58762616951451
+"A4","Two topics",,,,"Enumeration",45,2.22222222222222,12.7555555555556,5.20773978733466
+"A5","Regulatory Framework",,1,,"Enumeration",1,3,12,5.65376238209679
+"A5","Public Services",,2,,"Enumeration",1,4,17,7.23913288851077
+"A5","Operational Efficiency",,3,,"Enumeration",1,5,15,6.05889785682167
+"A6","One topic-pillar pair",,,,"Enumeration",30,0.666666666666667,5.06666666666667,1.70414424542092
+"A7","Two topic-pillar pairs",,,,"Enumeration",435,1.05747126436782,7.13103448275862,2.27956160838881
+"B1",,,,"Mild","Monte Carlo",10000,1.1827,8.3017,2.39010489237153
+"B2",,,,"Moderate","Monte Carlo",10000,2.2104,12.5463,3.9262882282726
+"B3",,,,"Strong","Monte Carlo",10000,4.6924,23.178,9.34017103944311
+"B4",,,,"Hierarchical","Monte Carlo",10000,3.853,19.5011,8.26250938351493

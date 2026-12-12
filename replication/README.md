@@ -8,8 +8,8 @@ of the 30 topic–pillar scores.
 
 Open [review.html](review.html) for the summary, validation, distributions
 and searchable economy tables. Open [weights.html](weights.html) for the
-interactive weight hierarchy and economy comparisons, or [sunburst.html](sunburst.html)
-for the circular view.
+interactive weight hierarchy and economy comparisons, or [weight-wheel.html](weight-wheel.html)
+for the weight wheel.
 
 ## Reproduce
 
@@ -24,7 +24,7 @@ Rscript replication/run.R
 ```
 
 The downloader retains both original archives in `inputs/` and resumes
-incomplete downloads. The April 2026 [reproducibility package](
+incomplete downloads. The [reproducibility package](
 https://reproducibility.worldbank.org/index.php/catalog/428/related-materials)
 has SHA-256
 `2c2d8d0e4f72f486d88a1938b9502882af8ff90ca0191ecdbd7fb089188cb022`.

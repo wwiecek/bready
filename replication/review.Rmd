@@ -1,9 +1,10 @@
 ---
-title: "B-READY 2025 in R"
-subtitle: "Indicator scoring, validation and economy results"
+title: "Replication"
+subtitle: "Indicator scoring, validation and country results"
 output:
   html_document:
     self_contained: true
+    mathjax: null
     theme: flatly
     toc: true
     toc_depth: 2
@@ -96,8 +97,8 @@ topic–pillar scores. `r high$economy` leads on this measure at
 
 ## Validation
 
-The comparison uses the December 2025 published score workbook and the April
-2026 release of the reproducibility package. The code matches indicators by
+The comparison uses the published score workbook and reproducibility package
+for B-READY 2025. The code matches indicators by
 their place in the hierarchy and their labels, with ten explicit mappings for
 headings edited or truncated in the published workbook. The tolerance is
 0.00000001 points on the workbook’s scale.

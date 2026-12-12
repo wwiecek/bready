@@ -1,7 +1,8 @@
 # B-READY 2025 indicator sensitivity
 
-Open [review.html](review.html) for the four figures, the robustness table and
-the searchable economy table. The probability selector changes the central
+The original indicator-only analysis can be regenerated from [review.Rmd](review.Rmd).
+The current [sensitivity report](../../sensitivity-report.html) uses the broader group-removal framework.
+In the original report, the probability selector changes the central
 score and rank intervals and the pairwise ordering threshold. Across 10,000 draws, the mean score SD was 1.00
 points, the mean absolute rank change was 2.03 places and the mean ordering
 probability was 97.5% across all pairs, 63.2% across adjacent pairs and 85.3%

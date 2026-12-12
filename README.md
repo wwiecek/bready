@@ -1,16 +1,42 @@
 # B-READY 2025
 
-The [replication](replication/README.md) rebuilds the World Bank’s scores for
-101 economies from the economy-level inputs. The
-[replication review](replication/review.html) includes the validation,
-distributions and overall ranking. The [weights guide](replication/weights.html)
-shows how points are allocated and how the allocation varies by economy.
-The [sensitivity report](sensitivity-report.html) shows how scores and rankings
-respond to removing components or varying weights across the hierarchy.
+[Open the B-READY 2025 website](https://wwiecek.github.io/bready/).
+The site opens on the sensitivity analysis and includes the replication results,
+interactive weight exploration and weight wheel.
 
-The source archives in `inputs/`, intermediate scores in `data/` and shared R
-code in `R/` are available to subsequent analyses. Run all commands from the
-RStudio project root.
+The [replication](replication/README.md) rebuilds the World Bank’s scores for
+101 countries. The [sensitivity analysis](sensitivity/group-drop/README.md)
+uses those scores to measure how rankings respond to removing components or
+varying weights. Source archives and intermediate scores are kept locally
+under `inputs/` and `data/`.
+
+## Update the website
+
+Run these commands from the RStudio project root. With the replication scores
+and simulation results already in `data/`, regenerate just the reports you
+changed. To rebuild everything from the public inputs, run the full sequence:
+
+```sh
+bash download.sh
+Rscript replication/run.R
+Rscript -e 'source("sensitivity/group-drop/run.R"); run_drop_experiments(); run_drop_variants()'
+Rscript -e 'source("sensitivity/weight-uncertainty/run.R"); run_weight_uncertainty()'
+Rscript -e 'rmarkdown::render("sensitivity/group-drop/review.Rmd", output_file = "sensitivity-report.html", output_dir = getwd(), knit_root_dir = getwd())'
+```
+
+Preview the static site with Python 3:
+
+```sh
+python3 website/build.py
+python3 -m http.server 8000 --directory website/_site
+```
+
+Open <http://localhost:8000/>. Commit the updated sources, rendered HTML and
+`sensitivity/group-drop/robustness.csv` and push to `main`. The
+[Pages workflow](.github/workflows/pages.yml) assembles and deploys the four
+checked-in reports and their static assets. The workflow runs without R or
+access to the raw inputs and intermediate outputs. GitHub Pages uses **GitHub
+Actions** as the publishing source.
 
 ## Reuse the scored indicators
 
@@ -33,9 +59,9 @@ normalises them over each topic, each pillar and over all 30 cells for the
 respective averages. Their default is equal weights. Categories, subcategories
 and indicators always sum their component contributions.
 
-## Reuse the sunburst chart
+## Reuse the weight wheel
 
-[The weight wheel](replication/sunburst.html) uses the standalone
+[The weight wheel](replication/weight-wheel.html) uses the standalone
 [Canvas renderer](js/sunburst.js). The chart accepts one record per leaf,
 with a non-negative weight in any common unit and an optional score on a
 0–100 scale. A path lists the nodes from the inner ring to the leaf.
