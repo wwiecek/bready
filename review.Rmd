@@ -1,0 +1,263 @@
+---
+title: "B-READY 2025 in R"
+subtitle: "Indicator scoring, validation and economy results"
+output:
+  html_document:
+    self_contained: true
+    theme: flatly
+    toc: true
+    toc_depth: 2
+---
+
+<style>
+body { color: #172526; background: #fcfcfa; font-size: 16px; }
+.main-container { max-width: 1160px; }
+h1.title { font-size: clamp(2.3rem, 5vw, 3.5rem); font-weight: 700; }
+h2 { margin-top: 2.3rem; padding-bottom: .3rem; border-bottom: 1px solid #cbd9d7; }
+h3 { margin-top: 1.8rem; }
+a { color: #12605f; }
+caption { text-align: left; }
+.dataTables_wrapper, .table { font-size: .9em; }
+p, li { line-height: 1.55; }
+img { height: auto; }
+</style>
+
+```{r setup, include=FALSE}
+library(tidyverse)
+library(knitr)
+library(DT)
+
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE,
+                     fig.width = 11, fig.height = 5, dpi = 125, out.width = "100%")
+scores <- readRDS("data/raw_scores.rds")
+checks <- readRDS("data/raw_score_checks.rds")
+reference <- readRDS("data/published.rds")
+hierarchy <- readRDS("data/hierarchy.rds")
+regions <- readRDS("data/raw_inputs.rds")$global |>
+  transmute(iso3 = ISOCODE, region = Region)
+pillar_names <- c("Regulatory Framework", "Public Services", "Operational Efficiency")
+topic_names <- reference$topics$topic_name
+topic_scores <- scores$topic |>
+  left_join(reference$topics, by = "topic", relationship = "many-to-one") |>
+  mutate(topic_name = factor(topic_name, levels = topic_names))
+pillar_scores <- scores$pillar |>
+  mutate(pillar_name = factor(pillar_names[pillar], levels = pillar_names)) |>
+  left_join(regions, by = "iso3", relationship = "many-to-one")
+tolerance <- 1e-8
+levels <- c("indicator", "subcategory", "category", "topic-pillar", "topic", "pillar")
+verification <- checks |>
+  summarise(compared = n(), above = sum(abs(difference) > tolerance),
+            maximum = max(abs(difference)), .by = level) |>
+  slice(match(levels, level)) |>
+  mutate(level = c("Indicator", "Subcategory", "Category", "Topic × pillar",
+                   "Topic", "Pillar"))
+pillar_summary <- pillar_scores |>
+  summarise(Minimum = min(score), Mean = mean(score),
+            Median = median(score), Maximum = max(score), .by = pillar_name) |>
+  arrange(pillar_name)
+high <- first(scores$overall)
+low <- last(scores$overall)
+topic_summary <- topic_scores |>
+  summarise(average = mean(score), .by = topic_name)
+theme_set(theme_minimal(base_size = 13) +
+            theme(panel.grid.minor = element_blank(),
+                  plot.background = element_rect(fill = "#fcfcfa", colour = NA),
+                  strip.text = element_text(face = "bold", colour = "#172526"),
+                  axis.title = element_text(colour = "#334648"),
+                  legend.position = "bottom"))
+table_options <- list(pageLength = 15, lengthMenu = c(15, 25, 50, 101),
+                      scrollX = TRUE, order = list())
+```
+
+## Summary
+
+The R pipeline reproduces the World Bank’s B-READY 2025 scores for all
+**`r nrow(scores$overall)` economies**. It starts with the economy-level expert
+responses and Enterprise Survey inputs, scores each component, applies the
+template and economy-specific weight adjustments, and adds up the results.
+Across the six published levels, the largest absolute difference was
+**`r format(max(abs(checks$difference)), digits = 3, scientific = TRUE)` points**.
+
+Public Services had the lowest mean score and the widest spread. The mean pillar
+scores were **`r sprintf("%.2f", pillar_summary$Mean[1])`** for Regulatory
+Framework, **`r sprintf("%.2f", pillar_summary$Mean[2])`** for Public Services and
+**`r sprintf("%.2f", pillar_summary$Mean[3])`** for Operational Efficiency.
+
+The overall ranking uses the project’s equal-weight average of the 30
+topic–pillar scores. `r high$economy` leads on this measure at
+`r sprintf("%.2f", high$score)` points. `r low$economy` has the lowest score at
+`r sprintf("%.2f", low$score)`.
+
+[World Bank report](https://hdl.handle.net/10986/44047) ·
+[Reproducibility package](https://doi.org/10.60572/wns7-4d69) ·
+[Published scores and methodology](https://www.worldbank.org/en/businessready)
+
+## Validation
+
+The comparison uses the December 2025 published score workbook and the April
+2026 release of the reproducibility package. The code matches indicators by
+their place in the hierarchy and their labels, with ten explicit mappings for
+headings edited or truncated in the published workbook. The tolerance is
+0.00000001 points on the workbook’s scale.
+
+```{r comparison}
+verification |>
+  mutate(compared = scales::comma(compared),
+         maximum = formatC(maximum, digits = 2, format = "e")) |>
+  kable(align = c("l", "r", "r", "r"),
+        col.names = c("Level", "Compared", "Above tolerance", "Largest absolute difference"),
+        caption = "R scores compared with the official workbook")
+```
+
+The public workbook gives one value for each indicator, which may combine
+several scored components. The templates cover
+`r format(nrow(hierarchy), big.mark = ",")` components, two of which feed
+other rules and have no independent weight. The overall score averages the
+30 cells checked against the workbook. The pillar means agree with the
+printed benchmarks to two decimal places.
+
+Two details mattered in the cross-check. The Financial Services credit data
+include Stata’s tagged missing values, such as `.a`. Importing a field containing
+one of these tags as text changed the credit information score. Some Taxation
+rules use `capture generate` to create fields only when absent. Preserving
+existing responses for tied modes resolved the remaining differences.
+
+## Pillar scores
+
+Each dot represents an economy. The bands mark quintiles within each pillar,
+the solid line marks the mean, and the dashed line marks the median. The
+summary table gives the endpoints. This follows the comparison in Figure 3.1.
+
+```{r pillars-plot, fig.height=4.5}
+quintiles <- pillar_scores |>
+  summarise(edge = list(quantile(score, probs = seq(0, 1, .2), type = 2)),
+            .by = pillar_name) |>
+  mutate(band = list(1:5), xmin = map(edge, head, -1), xmax = map(edge, tail, -1)) |>
+  unnest(c(band, xmin, xmax))
+
+ggplot(pillar_scores, aes(score, 0)) +
+  geom_rect(data = quintiles,
+            aes(xmin = xmin, xmax = xmax, ymin = -.24, ymax = .24, fill = band),
+            inherit.aes = FALSE) +
+  scale_fill_gradient(low = "#edf4f2", high = "#c5dfdb", guide = "none") +
+  geom_vline(data = pillar_summary, aes(xintercept = Mean),
+             colour = "#173c48", linewidth = .5) +
+  geom_vline(data = pillar_summary, aes(xintercept = Median),
+             colour = "#173c48", linewidth = .45, linetype = 2) +
+  geom_point(aes(colour = region),
+             position = position_jitter(width = 0, height = .18, seed = 2025),
+             size = 2.05, alpha = .88) +
+  scale_colour_manual(values = c("#006e68", "#3c63a6", "#643988", "#aa571d",
+                                 "#a53360", "#785520", "#365848")) +
+  facet_grid(rows = vars(pillar_name), switch = "y") +
+  scale_x_continuous(limits = c(10, 90), breaks = seq(10, 90, 10)) +
+  scale_y_continuous(limits = c(-.28, .28), breaks = NULL) +
+  labs(x = "Pillar score (0–100)", y = NULL, colour = NULL) +
+  guides(colour = guide_legend(nrow = 2)) +
+  theme(panel.grid = element_blank(), strip.text.y.left = element_text(angle = 0))
+```
+
+```{r pillars-summary}
+pillar_summary |>
+  rename(Pillar = pillar_name) |>
+  kable(digits = 2, caption = "Distribution across 101 economies")
+```
+
+### Economy-level scores
+
+Table A1.1 reports the three pillar scores by economy. The table below uses
+the same values and can be searched or sorted.
+
+```{r pillar-table}
+pillar_scores |>
+  mutate(Pillar = as.character(pillar_name)) |>
+  select(Economy = economy, Code = iso3, Pillar, score) |>
+  pivot_wider(names_from = Pillar, values_from = score) |>
+  select(Economy, Code, all_of(pillar_names)) |>
+  arrange(Economy) |>
+  datatable(rownames = FALSE, options = table_options) |>
+  formatRound(pillar_names, 2)
+```
+
+## Topic scores
+
+Each topic score averages three pillars. The dots show the distribution across
+economies, the boxes span the middle half, and the diamonds mark the topic
+means. This follows the comparison in Figure 3.3.
+
+```{r topics-plot, fig.height=5.6}
+ggplot(topic_scores, aes(score, fct_rev(topic_name))) +
+  geom_boxplot(width = .47, outlier.shape = NA, fill = "#dbe9e7", colour = "#5b7774",
+               linewidth = .38) +
+  geom_point(position = position_jitter(width = 0, height = .17, seed = 2025),
+             alpha = .37, size = 1.35, colour = "#2f6d72") +
+  geom_point(data = topic_summary, aes(average, fct_rev(topic_name)),
+             colour = "#9c4a23", shape = 18, size = 3.3) +
+  scale_x_continuous(limits = c(0, 100), breaks = seq(0, 100, 10)) +
+  labs(x = "Topic score (0–100)", y = NULL) +
+  theme(panel.grid.major.y = element_blank())
+```
+
+### Economy-level performance
+
+This is the score matrix from Table B1.1. Darker cells indicate higher scores
+on the common 0–100 scale.
+
+```{r topic-table}
+topic_scores |>
+  select(Economy = economy, Topic = topic_name, score) |>
+  pivot_wider(names_from = Topic, values_from = score) |>
+  select(Economy, all_of(topic_names)) |>
+  arrange(Economy) |>
+  datatable(rownames = FALSE, options = table_options) |>
+  formatRound(topic_names, 2) |>
+  formatStyle(topic_names, backgroundColor = styleInterval(
+    c(20, 40, 60, 80), c("#f6faf9", "#e5f1ef", "#d0e5e1", "#afd4cd", "#8fbbb5")
+  ))
+```
+
+## Overall ranking
+
+Each dot is the average of the economy’s 30 topic–pillar scores. Rankings use
+full precision. The table displays two decimal places.
+
+```{r overall-plot, fig.height=11.5}
+ranked <- scores$overall |>
+  mutate(group = if_else(rank <= 51, "Ranks 1–51", "Ranks 52–101"),
+         row_label = fct_inorder(paste(rank, economy, sep = "  ")))
+left_limit <- floor(min(ranked$score) / 10) * 10
+ggplot(ranked, aes(score, fct_rev(row_label))) +
+  geom_segment(aes(x = left_limit, xend = score, yend = fct_rev(row_label)),
+               colour = "#dae7e3", linewidth = .42) +
+  geom_point(colour = "#176764", size = 1.75) +
+  facet_wrap(vars(group), scales = "free_y") +
+  scale_x_continuous(breaks = seq(left_limit, 80, 10), limits = c(left_limit, 82)) +
+  labs(x = "Overall score (0–100)", y = NULL) +
+  theme(axis.text.y = element_text(size = 8), panel.grid.major.y = element_blank(),
+        panel.spacing.x = unit(1.2, "lines"))
+```
+
+```{r overall-table}
+scores$overall |>
+  select(Rank = rank, Economy = economy, Code = iso3, "Overall score" = score) |>
+  datatable(rownames = FALSE, options = table_options) |>
+  formatRound("Overall score", 2)
+```
+
+## How the scores are built
+
+- Inputs include the economy-level Enterprise Survey measures, the aggregated
+  expert questionnaire responses, the credit reporting supplement and
+  accompanying economic data. Some cost measures are expressed relative to
+  income per capita before scoring.
+- R reads the official topic rules and applies questionnaire skip rules,
+  thresholds and topic-specific conditions. Scored components are multiplied
+  by their pillar points and added through indicators, subcategories and
+  categories.
+- For cases where the official rules redistribute points, the data retain the
+  template points and the adjusted points for that economy. Each topic
+  averages three pillars. Each pillar averages ten topics.
+- The RDS files retain the component scores, the original values for fields
+  identified by the template, the nominal and effective weights and the
+  cell-by-cell comparisons. The README gives reproduction commands and file
+  definitions.
