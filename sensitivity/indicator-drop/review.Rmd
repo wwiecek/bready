@@ -1,0 +1,403 @@
+---
+title: "B-READY 2025 indicator sensitivity"
+output:
+  html_document:
+    self_contained: true
+    theme: null
+    mathjax: null
+---
+
+```{r setup, include=FALSE}
+library(dplyr)
+library(ggplot2)
+library(scales)
+
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE)
+draws <- readRDS("data/indicator-drop/draws.rds")
+summary <- readRDS("data/indicator-drop/summary.rds")
+economies <- summary$economies
+overall <- summary$overall
+groups <- summary$pair_groups
+pairs <- filter(summary$pairs, score_gap > 0)
+top20 <- filter(economies, baseline_rank <= 20)$iso3
+levels <- c(50, 80, 90, 95, 99)
+default_level <- 90
+intervals <- setNames(lapply(levels, function(level) {
+  tails <- c(1 - level / 100, 1 + level / 100) / 2
+  score <- t(apply(draws$results$scores[, economies$iso3], 2, quantile, tails))
+  rank <- t(apply(draws$results$ranks[, economies$iso3], 2, quantile, tails))
+  mutate(economies, score_low = score[, 1], score_high = score[, 2],
+         rank_low = rank[, 1], rank_high = rank[, 2])
+}), levels)
+score_extent <- range(vapply(intervals, function(x) range(x$score_low, x$score_high), numeric(2)))
+change_extent <- range(vapply(intervals, function(x) {
+  range(x$score_low - x$baseline_score, x$score_high - x$baseline_score)
+}, numeric(2)))
+rank_extent <- range(vapply(intervals, function(x) {
+  range(x$baseline_rank - x$rank_high, x$baseline_rank - x$rank_low)
+}, numeric(2)))
+gap_limits <- setNames(vapply(levels, function(level) {
+  ceiling(100 * max(pairs$score_gap[pairs$prob_preserved <= level / 100])) / 100
+}, numeric(1)), levels)
+
+ink <- "#19303d"
+teal <- "#087e7d"
+grey <- "#647784"
+pct <- label_percent(accuracy = 0.1)
+theme_set(theme_minimal(base_size = 13, base_family = "sans") +
+            theme(text = element_text(colour = ink),
+                  axis.text = element_text(colour = grey),
+                  panel.grid.minor = element_blank(),
+                  panel.grid.major.x = element_blank(),
+                  panel.grid.major.y = element_line(colour = "#e3eaec"),
+                  plot.margin = margin(8, 14, 8, 10)))
+
+render_levels <- function(plot, description, width = 10, height = 4.25) {
+  path <- tempfile(fileext = ".png")
+  for (level in levels) {
+    ggsave(path, plot(intervals[[as.character(level)]], level),
+           width = width, height = height, dpi = 135, bg = "white")
+    img <- htmltools::tags$img(
+      src = knitr::image_uri(path), alt = sprintf(description, level),
+      `data-probability` = level,
+      hidden = if (level != default_level) NA
+    )
+    cat(as.character(img), "\n")
+  }
+  unlink(path)
+}
+```
+
+<style>
+:root { color-scheme: light; --ink: #19303d; --muted: #526a75; --teal: #087e7d; --line: #dce7e8; }
+* { box-sizing: border-box; }
+body { max-width: 1210px; margin: 0 auto; padding: 30px 28px 48px; background: #f2f6f6; color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+body > h1.title { display: none; }
+h1, h2, h3 { line-height: 1.18; }
+h1 { font-size: clamp(2.15rem, 4.5vw, 3.45rem); letter-spacing: -.055em; margin: 0 0 12px; }
+h2 { font-size: 1.55rem; letter-spacing: -.025em; margin: 0 0 12px; }
+h3 { font-size: 1.12rem; margin: 0 0 7px; }
+p { margin: 0 0 10px; }
+a { color: #076568; }
+a:focus-visible, summary:focus-visible { outline: 2px solid #087e7d; outline-offset: 3px; }
+.hero { padding: clamp(22px, 4vw, 45px); background: #173843; color: #f4fbfa; border-radius: 16px; }
+.hero p { max-width: 72ch; color: #dfedef; }
+.metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 24px; }
+.metric { padding: 11px 16px; border-left: 2px solid #75d6cb; background: #224650; border-radius: 0 5px 5px 0; }
+.metric strong { display: block; font-size: 1.75rem; line-height: 1.2; color: #a3eee2; }
+.metric span { font-size: .9rem; }
+nav { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 21px 0 14px; font-size: .94rem; }
+.figures { display: grid; gap: 16px; }
+.probability-control { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+  background: #e3efee; border: 1px solid var(--line); border-radius: 9px;
+  padding: 10px 15px; margin: 0 0 16px; }
+.probability-control label { font-weight: 650; }
+.probability-control select { font: inherit; color: var(--ink); background: white;
+  border: 1px solid #8da9aa; border-radius: 5px; padding: 4px 8px; }
+.probability-control small { color: var(--muted); }
+.card, .panel { background: white; border: 1px solid var(--line); border-radius: 11px; padding: 20px; min-width: 0; }
+.card p, .note { color: var(--muted); font-size: .92rem; }
+.card img { display: block; width: 100%; height: auto; margin: 0 auto; }
+.card img[hidden] { display: none; }
+.heatmap img { max-width: 720px; }
+.panel { margin-top: 17px; }
+.table-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 7px 10px; border-bottom: 1px solid #e4eded; }
+th { background: #edf5f5; font-size: .84rem; }
+.table-scroll th, .table-scroll td { text-align: right; white-space: nowrap; }
+.table-scroll th:first-child, .table-scroll td:first-child { text-align: left; }
+.compact { margin-top: 10px; }
+summary { cursor: pointer; font-weight: 650; }
+details[open] > summary { margin-bottom: 12px; }
+@media (max-width: 800px) {
+  body { padding: 16px 12px 30px; }
+  .card, .panel { padding: 14px; }
+}
+@media (max-width: 520px) {
+  .metrics { grid-template-columns: 1fr; gap: 8px; }
+  .metric { display: flex; align-items: baseline; gap: 12px; }
+  .metric strong { min-width: 105px; font-size: 1.25rem; }
+}
+</style>
+
+<header class="hero">
+<h1>B-READY 2025 indicator sensitivity</h1>
+<p>Across `r comma(nrow(draws$results$scores))` simulations, we dropped about one in five indicators from each topic–pillar cell and recalculated scores for all `r nrow(economies)` economies. The same indicators were removed for every economy in each draw.</p>
+<div class="metrics">
+  <div class="metric"><strong>`r sprintf("%.2f", overall$mean_score_sd)` points</strong><span>average score standard deviation</span></div>
+  <div class="metric"><strong>`r sprintf("%.2f", overall$mean_abs_rank_change)` places</strong><span>average absolute rank change</span></div>
+  <div class="metric"><strong>`r pct(groups$mean_preserved[2])`</strong><span>mean ordering stability for neighbours</span></div>
+</div>
+</header>
+
+<nav aria-label="Review sections">
+<a href="#figures">Figures</a>
+<a href="#robustness">Robustness table</a>
+<a href="#economies">Economy results</a>
+<a href="#method">Method</a>
+</nav>
+
+<div class="probability-control">
+<label for="probability">Probability level</label>
+<select id="probability">
+<option value="50">50%</option>
+<option value="80">80%</option>
+<option value="90" selected>90%</option>
+<option value="95">95%</option>
+<option value="99">99%</option>
+</select>
+<small>Sets the central score and rank intervals and the threshold for pairwise ordering.</small>
+</div>
+
+:::: {.figures #figures aria-label="Figures"}
+
+::: {.card}
+### 1. How much do scores vary?
+
+Dots show simulated means and bars cover the central <span data-level>90%</span> of draws. The line in the upper panel shows the baseline score.
+
+```{r score-figure, results="asis"}
+render_levels(function(data, level) {
+  score_plot <- ggplot(data, aes(baseline_rank)) +
+    geom_line(aes(y = baseline_score), colour = grey, linewidth = 0.35) +
+    geom_linerange(aes(ymin = score_low, ymax = score_high),
+                   colour = teal, alpha = 0.55) +
+    geom_point(aes(y = mean_score), colour = teal, size = 0.8) +
+    coord_cartesian(ylim = score_extent) +
+    labs(x = NULL, y = "Overall score") +
+    theme(axis.text.x = element_blank())
+  change_plot <- ggplot(data, aes(baseline_rank)) +
+    geom_hline(yintercept = 0, colour = grey, linewidth = 0.4) +
+    geom_linerange(aes(ymin = score_low - baseline_score,
+                       ymax = score_high - baseline_score),
+                   colour = teal, alpha = 0.55) +
+    geom_point(aes(y = mean_score - baseline_score), colour = teal, size = 0.8) +
+    coord_cartesian(ylim = change_extent) +
+    labs(x = "Baseline rank", y = "Score change")
+  patchwork::wrap_plots(score_plot, change_plot, ncol = 1)
+}, "Baseline scores, simulated means and central %s%% score intervals.", height = 5)
+```
+
+:::
+
+::: {.card}
+### 2. How far do economies move?
+
+Each column shows the central <span data-level>90%</span> of rank changes for one economy. The line shows the mean change. Positive values mean an improvement.
+
+```{r rank-figure, results="asis"}
+render_levels(function(data, level) {
+  ggplot(data, aes(baseline_rank)) +
+    geom_rect(aes(xmin = baseline_rank - 0.5, xmax = baseline_rank + 0.5,
+                  ymin = baseline_rank - rank_high, ymax = baseline_rank - rank_low),
+              fill = "#a5d7d3", alpha = 0.8) +
+    geom_hline(yintercept = 0, colour = grey, linewidth = 0.45) +
+    geom_line(aes(y = baseline_rank - mean_rank), colour = "#07565c", linewidth = 0.6) +
+    scale_x_continuous(breaks = c(1, seq(10, 100, 10)),
+                       minor_breaks = seq(0.5, max(data$baseline_rank) + 0.5)) +
+    scale_y_continuous(breaks = seq(-30, 30, 5),
+                       minor_breaks = seq(floor(rank_extent[1]),
+                                          ceiling(rank_extent[2]))) +
+    coord_fixed(xlim = c(0.5, max(data$baseline_rank) + 0.5),
+                ylim = rank_extent + c(-0.5, 0.5), expand = FALSE) +
+    labs(x = "Baseline rank", y = "Change in rank (places)") +
+    theme(panel.ontop = TRUE, panel.background = element_blank(),
+          panel.grid.minor = element_line(colour = "#657c832e", linewidth = 0.22),
+          panel.grid.major = element_line(colour = "#657c8340", linewidth = 0.3),
+          panel.grid.major.x = element_line(colour = "#657c8340", linewidth = 0.3),
+          panel.grid.major.y = element_line(colour = "#657c8340", linewidth = 0.3))
+}, "Mean rank changes and central %s%% intervals, shown in one column per economy.",
+height = 3.7)
+```
+
+:::
+
+::: {.card .heatmap}
+### 3. Which top-20 comparisons hold?
+
+Colour shows how often the row economy stayed ahead of the column economy. A dot marks pairs above <span data-level>90%</span>. Both axes follow the baseline ranking.
+
+```{r top-figure, results="asis"}
+top_pairs <- filter(pairs, higher %in% top20, lower %in% top20)
+render_levels(function(data, level) {
+ggplot(top_pairs,
+       aes(factor(lower, top20), factor(higher, rev(top20)), fill = prob_preserved)) +
+  geom_tile(colour = "white", linewidth = 0.15) +
+  geom_point(data = filter(top_pairs, prob_preserved > level / 100),
+             shape = 21, fill = "white", colour = "#153944", size = 1.4, stroke = 0.25) +
+  scale_x_discrete(drop = FALSE, position = "top", expand = c(0, 0)) +
+  scale_y_discrete(drop = FALSE, expand = c(0, 0)) +
+  scale_fill_gradientn(colours = c("#f6e2ac", "#e5edda", "#64b9ad", "#07565c"),
+                       values = c(0, 0.5, 0.8, 1), limits = c(0, 1),
+                       breaks = c(0, 0.5, 0.8, 1), labels = label_percent(),
+                       guide = guide_colourbar(title.position = "top",
+                                               barwidth = grid::unit(5.5, "cm"))) +
+  coord_fixed() +
+  labs(x = NULL, y = NULL, fill = "Ordering preserved") +
+  theme(panel.grid.major.y = element_blank(), legend.position = "bottom",
+        axis.text.x = element_text(size = 9),
+        axis.text.y = element_text(size = 9))
+}, "Top-20 pairwise ordering probabilities, with a dot for each pair above %s%%.",
+width = 7, height = 6.2)
+```
+
+:::
+
+::: {.card}
+### 4. How much does the score gap matter?
+
+Each dot is a pair. Above a <span id="gap-limit">`r sprintf("%.2f", gap_limits["90"])`</span>-point gap, every observed pair stayed in order in over <span data-level>90%</span> of draws. The square-root axis spreads out close gaps.
+
+```{r gap-figure, results="asis"}
+render_levels(function(data, level) {
+ggplot(pairs, aes(score_gap, prob_preserved)) +
+  geom_hline(yintercept = level / 100, colour = "#a36532", linetype = "dashed") +
+  geom_point(colour = teal, alpha = 0.24, size = 1) +
+  scale_x_sqrt(breaks = c(0, 0.25, 1, 4, 9, 16, 36), labels = as.character) +
+  scale_y_continuous(labels = label_percent(), breaks = seq(0.4, 1, 0.1)) +
+  coord_cartesian(ylim = c(0.4, 1)) +
+  labs(x = "Baseline score gap (points)", y = "Ordering preserved")
+}, "Pairwise ordering probabilities by baseline score gap, with a %s%% reference line.")
+```
+
+:::
+
+::::
+
+<section id="robustness" class="panel">
+<h2>Robustness across economies and pairs</h2>
+
+The mean ordering probability falls from **`r pct(groups$mean_preserved[1])`** across all `r comma(groups$n_pairs[1])` pairs to **`r pct(groups$mean_preserved[2])`** across the `r groups$n_pairs[2]` adjacent pairs. For the `r groups$n_pairs[3]` pairs in the baseline top ten, it is **`r pct(groups$mean_preserved[3])`**.
+
+<div class="table-scroll">
+
+```{r robustness-table}
+probability_details <- setNames(lapply(levels, function(level) {
+  data <- intervals[[as.character(level)]]
+  pair_sets <- list(pairs, filter(pairs, adjacent), filter(pairs, top_ten))
+  list(scoreWidth = sprintf("%.2f", mean(data$score_high - data$score_low)),
+       rankWidth = sprintf("%.2f", mean(data$rank_high - data$rank_low)),
+       shares = pct(vapply(pair_sets, function(x) {
+         mean(x$prob_preserved > level / 100)
+       }, numeric(1))),
+       gap = sprintf("%.2f", gap_limits[as.character(level)]),
+       bounds = setNames(lapply(seq_len(nrow(data)), function(i) {
+         unname(unlist(data[i, c("score_low", "score_high", "rank_low", "rank_high")]))
+       }), data$iso3))
+}), levels)
+initial <- probability_details[["90"]]
+pair_columns <- c("mean_preserved", "above_60", "above_80", "above_90", "above_95")
+knitr::kable(
+  tibble(
+    Measure = c("Mean score SD (points)",
+                'Mean <span data-level>90%</span> score interval width (points)',
+                "Mean absolute rank change (places)",
+                'Mean <span data-level>90%</span> rank interval width (places)',
+                "Mean ordering probability",
+                'Pairs above <span data-level>90%</span> (selected)',
+                paste0('<span data-fixed-level="', c(60, 80, 90, 95), '">Pairs above ',
+                       c(60, 80, 90, 95), '%</span>')),
+    `2025 overall` = c(
+      sprintf("%.2f", overall$mean_score_sd),
+      sprintf('<span id="score-width">%s</span>', initial$scoreWidth),
+      sprintf("%.2f", overall$mean_abs_rank_change),
+      sprintf('<span id="rank-width">%s</span>', initial$rankWidth),
+      pct(groups$mean_preserved[1]),
+      sprintf('<span data-share="0">%s</span>', initial$shares[1]),
+      pct(unlist(groups[1, pair_columns[-1]], use.names = FALSE))),
+    `2025 adjacent` = c(
+      rep("—", 4), pct(groups$mean_preserved[2]),
+      sprintf('<span data-share="1">%s</span>', initial$shares[2]),
+      pct(unlist(groups[2, pair_columns[-1]], use.names = FALSE))),
+    `2025 top ten` = c(
+      rep("—", 4), pct(groups$mean_preserved[3]),
+      sprintf('<span data-share="2">%s</span>', initial$shares[3]),
+      pct(unlist(groups[3, pair_columns[-1]], use.names = FALSE)))
+  ),
+  format = "html", align = "lrrr", escape = FALSE
+)
+```
+
+</div>
+</section>
+
+<section id="economies" class="panel">
+<h2>Economy results</h2>
+<details>
+<summary>Search or sort all `r nrow(economies)` economies</summary>
+
+```{r economy-table}
+intervals[["90"]] |>
+  select(Economy = economy, ISO = iso3, `Baseline rank` = baseline_rank,
+         `Baseline score` = baseline_score, `Mean score` = mean_score,
+         `Score SD` = score_sd, `Score lower` = score_low, `Score upper` = score_high,
+         `Mean rank` = mean_rank, `Rank lower` = rank_low, `Rank upper` = rank_high,
+         `Mean absolute rank change` = mean_abs_rank_change, `Top-ten probability` = prob_top_ten) |>
+  DT::datatable(rownames = FALSE, class = "compact stripe hover",
+                options = list(pageLength = 10, lengthMenu = c(10, 25, 50, 101),
+                               scrollX = TRUE, order = list(list(2, "asc"))),
+                callback = DT::JS("
+                  const selector = document.getElementById('probability');
+                  function updateBounds() {
+                    const data = JSON.parse(document.getElementById('level-data').textContent);
+                    const bounds = data[selector.value].bounds;
+                    table.rows().every(function () {
+                      const row = this.data();
+                      [6, 7, 9, 10].forEach((column, i) => {
+                        row[column] = bounds[row[1]][i];
+                      });
+                      this.data(row);
+                    });
+                    table.draw(false);
+                  }
+                  if (selector.value !== '90') updateBounds();
+                  selector.addEventListener('change', updateBounds);
+                ")) |>
+  DT::formatRound(4:12, digits = 2) |>
+  DT::formatPercentage("Top-ten probability", digits = 1)
+```
+
+</details>
+</section>
+
+```{r level-data, results="asis"}
+cat('<script id="level-data" type="application/json">',
+    jsonlite::toJSON(probability_details, auto_unbox = TRUE, digits = NA),
+    '</script>', sep = "\n")
+```
+
+<script>
+  const probability = document.getElementById("probability");
+  const levelData = JSON.parse(document.getElementById("level-data").textContent);
+  function updateProbability() {
+    const level = probability.value;
+    const details = levelData[level];
+    document.querySelectorAll("#figures img[data-probability]").forEach(img => {
+      img.hidden = img.dataset.probability !== level;
+    });
+    document.querySelectorAll("[data-level]").forEach(el => {
+      el.textContent = level + "%";
+    });
+    document.querySelectorAll("[data-fixed-level]").forEach(el => {
+      el.closest("tr").hidden = el.dataset.fixedLevel === level;
+    });
+    document.querySelectorAll("[data-share]").forEach(el => {
+      el.textContent = details.shares[el.dataset.share];
+    });
+    document.getElementById("gap-limit").textContent = details.gap;
+    document.getElementById("score-width").textContent = details.scoreWidth;
+    document.getElementById("rank-width").textContent = details.rankWidth;
+  }
+  probability.addEventListener("change", updateProbability);
+  updateProbability();
+</script>
+
+<section id="method" class="panel">
+<h2>Method in brief</h2>
+
+Each draw removes `r sum(draws$selection$removed)` of `r sum(draws$selection$eligible)` eligible indicators across 30 cells, rounding the count within each cell. An indicator and its subindicators move together. Using the replication’s effective points, surviving indicators share their subcategory’s points proportionally. If a group empties, its budget moves to surviving siblings within its category or cell. The overall score averages the 30 cells equally.
+
+Both score and rank intervals are empirical percentiles across draws. Ranks use unrounded scores with average ranks for ties. A pair retains its ordering when the economy ahead at baseline is strictly ahead in the same draw. There were `r sum(summary$pairs$score_gap == 0)` baseline ties. See the [README](README.md) for reproduction and validation details.
+
+</section>

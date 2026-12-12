@@ -5,6 +5,8 @@ The [replication](replication/README.md) rebuilds the World Bank’s scores for
 [replication review](replication/review.html) includes the validation,
 distributions and overall ranking. The [weights guide](replication/weights.html)
 shows how points are allocated and how the allocation varies by economy.
+The [sensitivity report](sensitivity-report.html) shows how scores and rankings
+respond to removing components or varying weights across the hierarchy.
 
 The source archives in `inputs/`, intermediate scores in `data/` and shared R
 code in `R/` are available to subsequent analyses. Run all commands from the
