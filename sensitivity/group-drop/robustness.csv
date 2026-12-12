@@ -1,9 +1,7 @@
 "experiment","removal","target_percent","pillar","weight_uncertainty","method","draws_or_scenarios","mean_median_absolute_rank_change","mean_max_absolute_rank_change","score_gap_cutoff_95"
-"A0","Indicators",10,,,"Monte Carlo",10000,1.066,6.9033,2.31293197920269
 "A0","Indicators",20,,,"Monte Carlo",10000,1.5309,9.4684,3.04305695496273
 "A0","Indicators",30,,,"Monte Carlo",10000,2.0223,11.5805,3.9262882282726
 "A0","Indicators",40,,,"Monte Carlo",10000,2.3451,13.342,4.35582958052545
-"A1","Subcategories",10,,,"Monte Carlo",10000,1.136,7.9436,2.37180041808477
 "A1","Subcategories",20,,,"Monte Carlo",10000,1.7229,10.1905,3.04305695496273
 "A1","Subcategories",30,,,"Monte Carlo",10000,2.1976,12.6929,3.98290664732897
 "A1","Subcategories",40,,,"Monte Carlo",10000,2.6567,14.6711,4.48464519005435

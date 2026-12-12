@@ -2,7 +2,7 @@
 
 Open the [sensitivity report](../../sensitivity-report.html) to compare the eight
 removal experiments and [four weight uncertainty scenarios](../weight-uncertainty/README.md).
-A0 and A1 offer four target removal rates. A2 offers 20%, 30% and 40%.
+A0–A2 offer target removal rates of 20%, 30% and 40%.
 A0–A2 and B1–B4 offer five central intervals. A3–A4 show the largest fall and
 rise across topic omissions, and A6–A7 do the same for omissions of topic-pillar
 pairs. The second chart shows three central rank intervals for the baseline top
@@ -22,7 +22,7 @@ From the RStudio project root, using the saved replication scores:
 Rscript -e 'source("sensitivity/group-drop/run.R"); run_drop_experiments()'
 ```
 
-Generate the 10%, 30% and 40% variants for A0 and A1, and 30% and 40% for A2:
+Generate the 30% and 40% variants for A0–A2:
 
 ```sh
 Rscript -e 'source("sensitivity/group-drop/run.R"); run_drop_variants()'

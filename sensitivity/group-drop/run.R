@@ -119,9 +119,8 @@ run_drop_experiments <- function(n_sim = 10000L, seed = 202512L,
 run_drop_variants <- function(n_sim = 10000L, seed = 202512L,
                               output_dir = "data/group-drop/variants") {
   experiments <- tidyr::expand_grid(
-    id = c("A0", "A1", "A2"), percent = c(10L, 30L, 40L)
+    id = c("A0", "A1", "A2"), percent = c(30L, 40L)
   ) |>
-    filter(id != "A2" | percent != 10L) |>
     transmute(experiment = paste(id, percent, sep = "-"),
               level = recode(id, A0 = "indicator", A1 = "subcategory",
                              A2 = "category"),

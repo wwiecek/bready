@@ -144,12 +144,6 @@
     const removed = ["A0", "A1", "A2"].includes(id);
     const weighted = id.startsWith("B");
     const sampled = removed || weighted;
-    const rate10 = document.querySelector('#removal [value="10"]');
-    rate10.hidden = id === "A2";
-    if (id === "A2" && state.removal === "10") state.removal = "20";
-    document.querySelectorAll("#removal button").forEach(button => {
-      button.setAttribute("aria-pressed", button.value === state.removal);
-    });
     const setting = removed ? state.removal : pillar || "all";
     const values = data.metrics[id][setting];
     const count = values.n.toLocaleString("en-GB");
