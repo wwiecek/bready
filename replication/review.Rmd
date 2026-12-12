@@ -92,6 +92,8 @@ topic–pillar scores. `r high$economy` leads on this measure at
 [Reproducibility package](https://doi.org/10.60572/wns7-4d69) ·
 [Published scores and methodology](https://www.worldbank.org/en/businessready)
 
+[Explore the weights behind the scores](weights.html).
+
 ## Validation
 
 The comparison uses the December 2025 published score workbook and the April

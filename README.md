@@ -1,82 +1,64 @@
-# B-READY 2025 replication in R
+# B-READY 2025
 
-This project scores the 2025 release from its economy-level expert responses,
-Enterprise Survey measures and supplementary inputs. It reproduces the
-published indicator, subcategory, category, topic–pillar, topic and pillar
-scores for all 101 economies. The overall score is the equal-weight average
-of the 30 topic–pillar scores.
+The [replication](replication/README.md) rebuilds the World Bank’s scores for
+101 economies from the economy-level inputs. The
+[replication review](replication/review.html) includes the validation,
+distributions and overall ranking. The [weights guide](replication/weights.html)
+shows how points are allocated and how the allocation varies by economy.
 
-Open [review.html](review.html) for the summary, validation, distributions
-and searchable economy tables.
+The source archives in `inputs/`, intermediate scores in `data/` and shared R
+code in `R/` are available to subsequent analyses. Run all commands from the
+RStudio project root.
 
-## Reproduce
+## Reuse the scored indicators
 
-Run from the RStudio project root with R, Pandoc, Bash, curl and unzip
-available. The R packages are tidyverse, haven, readxl, rmarkdown, knitr and
-DT. The verified run used R 4.3.3, dplyr 1.2.0, haven 2.5.5, readxl 1.4.5 and
-ggplot2 4.0.2.
-
-```sh
-bash download.sh
-Rscript run.R
+```r
+source("R/reweight.R")
+scores <- score_with_weights()
 ```
 
-The downloader retains both original archives in `inputs/` and resumes
-incomplete downloads. The April 2026 [reproducibility package](
-https://reproducibility.worldbank.org/index.php/catalog/428/related-materials)
-has SHA-256
-`2c2d8d0e4f72f486d88a1938b9502882af8ff90ca0191ecdbd7fb089188cb022`.
-The December 2025 [published data archive](
-https://www.worldbank.org/content/dam/sites/b-ready/documents/excel/B-READY_ALL_DATA_2025.zip)
-has SHA-256
-`59a8a83b5d91faf7f8d0ecd979b49ab44477b8db3b5f4849e93ca1217a95d109`.
-The archives and generated RDS files stay local.
+This returns the baseline scores from indicator through overall rank using the
+saved subindicator scores. To change their allocation, pass `pillar_points`
+as a numeric vector aligned with the scored rows, or a function that takes
+those rows and returns one finite, non-negative point value per row. The
+points must be on the topic–pillar scale. For example, a weight of 5 gives
+a component worth up to five points in that cell. A missing scored response
+contributes zero, with the remaining weights kept as supplied.
 
-`R/prepare.R` reads the combined template distributed by the Bank and the
-published score workbook. `R/prepare_inputs.R` reads the inputs and scores
-the WBES measures. `R/score.R` applies the packaged topic rules in R using
-the limited command evaluator in `R/run_rules.R`. It requires the packaged
-rule files. `R/weight_scores.R` applies the official point adjustments.
-`R/aggregate.R` then sums contributions through the hierarchy. A Stata
-installation is unnecessary.
+The optional `cell_weights` table takes `topic`, `pillar` and `weight` with
+one row per topic–pillar cell. These are relative weights. The function
+normalises them over each topic, each pillar and over all 30 cells for the
+respective averages. Their default is equal weights. Categories, subcategories
+and indicators always sum their component contributions.
 
-## Saved data
+## Reuse the sunburst chart
 
-| RDS file in `data/` | Contents |
-| --- | --- |
-| `hierarchy.rds` | 1,272 template rows with stable indicator IDs, nominal weights, inputs and rule descriptions |
-| `raw_inputs.rds`, `scoring_inputs.rds` | Imported source tables and the merged inputs to the topic rules |
-| `topic_scoring.rds` | Per-topic unweighted scores in the units returned by the official scoring rules |
-| `subindicator_scores.rds` | 128,472 economy–subindicator rows with scores, original input values, nominal and economy-specific weights, and point contributions |
-| `subindicator_inputs.rds` | Template-linked inputs keyed by economy, component, dataset, source row and source variable |
-| `raw_scores.rds` | Scores from the raw inputs at every aggregation level, including overall ranks |
-| `published.rds`, `indicator_crosswalk.rds` | Official benchmarks and the mapping from workbook headings to indicator IDs |
-| `raw_score_checks.rds` | Row-level comparison of the R results against the published figures |
-| `published_indicators.rds`, `aggregate_scores.rds`, `aggregation_checks.rds` | Independent aggregation check starting from the published indicator contributions |
+[The weight wheel](replication/sunburst.html) uses the standalone
+[Canvas renderer](js/sunburst.js). The chart accepts one record per leaf,
+with a non-negative weight in any common unit and an optional score on a
+0–100 scale. A path lists the nodes from the inner ring to the leaf.
+IDs distinguish siblings and labels can repeat in different branches.
+Weights add up from the leaves. The renderer normalises the angles over the
+total weight and computes colour scores from the weighted mean of leaves
+with scores.
 
-In `subindicator_scores.rds`, `score` is the scored fraction used in
-aggregation. `pillar_points` gives the nominal maximum contribution.
-`adjusted_pillar_points` incorporates the official adjustments, and
-`effective_pillar_points` is the weight carried into the sum after applying
-missingness. `effective_overall_weight` is effective pillar points divided
-by 3,000, so a component’s contribution to the overall 0–100 score is
-`100 * score * effective_overall_weight`. Zero effective points can also
-denote an inapplicable measure or a template component that contributes to
-another rule. The nested original values retain all matching credit-sector
-records for the fields named in the template. The complete imported source
-tables also retain other fields used by the Stata rules.
+Load `js/sunburst.js` in a page with a square, responsively sized canvas,
+then pass in the records. To swap the weights, call `setData()` again
+with the new records. The renderer retains the focused branch if its path
+still exists.
 
-For future weighting experiments, the aggregation function accepts the
-`contribution` column from a scored table. Recompute that column with
-replacement pillar points while retaining its economy and hierarchy keys.
-Topic, pillar and overall scores currently take equal-weight averages of the
-relevant topic–pillar cells.
+```js
+const wheel = createSunburst({canvas: document.querySelector("canvas")});
+wheel.setData([
+  {path: [{id: "a", label: "Topic A"}, {id: "p1", label: "Pillar 1"}],
+   weight: 25, score: 68},
+  {path: [{id: "a", label: "Topic A"}, {id: "p2", label: "Pillar 2"}],
+   weight: 25, score: 72},
+  {path: [{id: "b", label: "Topic B"}, {id: "p1", label: "Pillar 1"}],
+   weight: 50}
+]);
+wheel.setOptions({color: "score", depth: 2});
+```
 
-## Validation
-
-All available published levels agree within `1e-8` points. The public workbook
-provides indicator totals, so components within an indicator can be checked
-through their combined contribution. Two Dispute Resolution template entries
-have no independent weight. There are no unresolved score discrepancies at
-the published levels. The sourced rules and inputs derive from the World Bank
-package under its [BSD 3-Clause licence](LICENSE-world-bank.txt).
+The optional `onFocus(node, root)` and `onHover(node, event)` callbacks can
+drive a branch list or tooltip, as in the B-READY page.

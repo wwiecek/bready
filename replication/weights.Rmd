@@ -1,0 +1,162 @@
+---
+title: "How B-READY 2025 weights its indicators"
+subtitle: "Trace any weight from the overall score to its components"
+output:
+  html_document:
+    self_contained: true
+    mathjax: null
+    theme: flatly
+---
+
+<style>
+body { color: #172526; background: #fcfcfa; font-size: 16px; }
+.main-container { max-width: 1160px; }
+h1.title { font-size: clamp(2.2rem, 5vw, 3.25rem); font-weight: 700; }
+h2 { margin-top: 2rem; padding-bottom: .35rem; border-bottom: 1px solid #cbd9d7; }
+a, .weight-link { color: #12605f; }
+p { line-height: 1.55; }
+.weight-controls { display: flex; flex-wrap: wrap; gap: 12px 20px; margin: 1.2rem 0; align-items: center; }
+.weight-controls label { margin: 0; }
+.weight-controls select { padding: 6px; width: min(290px, 100%); color: #172526; }
+.weight-grid, .weight-table { width: 100%; border-collapse: collapse; }
+.weight-grid td, .weight-grid th, .weight-table td, .weight-table th {
+  padding: 8px; border-bottom: 1px solid #dce5e2;
+}
+.weight-grid thead th:not(:first-child), .weight-grid td { text-align: center; }
+.weight-grid th:first-child, .weight-table th:first-child { text-align: left; }
+.weight-grid button {
+  width: 100%; padding: 6px 9px; border: 1px solid #bed4cf; border-radius: 4px;
+  background: #edf5f2; color: #164640; font-variant-numeric: tabular-nums;
+}
+.weight-grid button[aria-pressed="true"] { background: #176764; color: #fff; border-color: #176764; }
+.weight-grid button:hover:not([aria-pressed="true"]) { background: #d7e9e2; }
+.weight-scroll { overflow-x: auto; }
+.weight-table { min-width: 740px; font-variant-numeric: tabular-nums; }
+.weight-table th:not(:first-child), .weight-numeric { text-align: right; }
+.weight-table th:first-child { width: 38%; }
+.weight-table .weight-bar-cell { min-width: 135px; text-align: left; }
+.weight-bar { height: 5px; border-radius: 2px; min-width: 0; margin: 3px 0; }
+.weight-bar-template { background: #a9c6bf; }
+.weight-bar-economy { background: #176764; }
+.weight-accent { color: #963f20; font-weight: 700; }
+.weight-link { border: 0; padding: 0; background: transparent; text-align: left; text-decoration: underline; }
+.weight-id { display: block; color: #536563; font-size: .76em; }
+.weight-breadcrumb { display: flex; flex-wrap: wrap; gap: 5px 8px; align-items: center; margin: 12px 0; }
+.weight-hint { color: #475c58; font-size: .9em; }
+.weight-example { border-left: 4px solid #176764; background: #edf5f2; padding: 12px 16px; margin: 20px 0; }
+.weight-example p { margin-bottom: 6px; }
+</style>
+
+[Back to the replication results](review.html)
+ · [Explore the circular weight wheel](sunburst.html)
+
+The overall score averages **30 topic–pillar scores**. Each of the ten topics
+contributes 10% and each of the three pillars contributes one third. Within
+each cell, the World Bank allocates points to categories, subcategories,
+indicators and, where applicable, subindicators.
+
+## Choose a topic and pillar
+
+Every cell has a **3.33%** weight in the overall score. Select a cell to see
+where its points go. Select an economy to compare its effective weights with
+the template.
+
+<div class="weight-controls">
+  <label for="weight-economy">Economy</label>
+  <select id="weight-economy"><option value="">Template only</option></select>
+</div>
+<div class="weight-scroll">
+  <table id="weight-grid" class="weight-grid" aria-label="Topic and pillar weights"></table>
+</div>
+
+<div class="weight-example">
+<p>Hong Kong SAR, China has no VAT. In the relevant Taxation category, the
+weights for the VAT threshold and refund fall from 10 points each to zero.
+Two other indicators in the same category rise from 10 to 20 points each.</p>
+<button type="button" id="weight-example" class="weight-link">Show the Hong Kong example</button>
+</div>
+
+## Follow the points down the hierarchy
+
+**Share of parent** shows how a branch is divided. **Points in cell** shows
+the points the branch would contribute to the topic–pillar score at full marks.
+**Overall weight** converts those points to the overall 0–100 scale. For
+example, 10 points in one cell can contribute about 0.33 points to the
+overall score (10 divided by 30).
+
+<nav id="weight-breadcrumb" class="weight-breadcrumb" aria-label="Weight hierarchy"></nav>
+<p id="weight-summary" aria-live="polite"></p>
+<p class="weight-hint">Select a row name to go one level deeper. Bars share a
+scale within each view. Pale bars show template points and dark bars show
+effective points for the selected economy.</p>
+<div class="weight-scroll">
+  <table id="weight-detail" class="weight-table" aria-label="Weights within the selected branch"></table>
+</div>
+
+## How to read economy weights
+
+The template gives the standard allocation. Effective points reflect the
+official scoring rules for missing or inapplicable measures. A zero effective
+weight means a measure carries zero points for that economy. A positive
+weight can still yield a score of zero.
+
+A topic–pillar score is always expressed per 100 points. The amount allocated
+can differ from 100 for an economy, including when a measure has no score and
+the rules leave its points unallocated. Shares below the category level use
+the parent’s allocated points. The overall weight uses the fixed denominator
+of 3,000 across all 30 cells.
+
+The figures on this page use the saved R replication data. The
+[World Bank methodology](https://www.worldbank.org/en/businessready/methodology)
+describes the underlying scoring approach.
+
+```{r data, echo=FALSE, results='asis', message=FALSE, warning=FALSE}
+library(tidyverse)
+
+template <- readRDS("data/hierarchy.rds")
+scored <- readRDS("data/subindicator_scores.rds")
+topics <- readRDS("data/published.rds")$topics
+levels <- c("topic", "pillar", "category_id", "subcategory_id", "indicator_id",
+            "subindicator_id")
+labels <- c("category_name", "subcategory_name", "indicator_name", "subindicator_id")
+
+nodes <- map_dfr(2:6, function(depth) {
+  keys <- levels[seq_len(depth)]
+  points <- template |>
+    summarise(nominal = sum(pillar_points, na.rm = TRUE), .by = all_of(keys))
+  if (depth > 2) {
+    name <- labels[depth - 2]
+    points <- points |>
+      left_join(distinct(template, across(all_of(unique(c(keys, name))))),
+                by = keys, relationship = "one-to-one") |>
+      mutate(label = .data[[name]])
+  } else {
+    points <- mutate(points, label = "")
+  }
+  points |>
+    unite(id, all_of(keys), sep = "/") |>
+    transmute(id, parent = str_remove(id, "/[^/]+$"), depth, label,
+              nominal = round(nominal, 10))
+})
+
+effective <- map_dfr(2:6, function(depth) {
+  keys <- levels[seq_len(depth)]
+  scored |>
+    summarise(effective = sum(effective_pillar_points), .by = c("iso3", keys)) |>
+    unite(id, all_of(keys), sep = "/") |>
+    left_join(select(nodes, id, nominal), by = "id", relationship = "many-to-one") |>
+    filter(abs(effective - nominal) > 1e-8) |>
+    transmute(iso3, id, points = round(effective, 10))
+})
+
+economies <- scored |>
+  distinct(iso3, economy) |>
+  arrange(economy)
+payload <- list(nodes = nodes, effective = effective, topics = topics,
+                economies = economies,
+                pillars = c("Regulatory Framework", "Public Services",
+                            "Operational Efficiency"))
+json <- jsonlite::toJSON(payload, auto_unbox = TRUE, digits = NA)
+cat('<script type="application/json" id="weight-data">', json, '</script>', sep = "")
+cat('<script>', readr::read_file("replication/weights.js"), '</script>', sep = "\n")
+```
