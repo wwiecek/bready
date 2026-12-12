@@ -195,7 +195,7 @@ button[aria-pressed="true"] { color: white; background: #096769; border-color: #
 .plot-scroll { overflow-x: auto; margin-top: 6px; }
 .plot-scroll svg { display: block; width: 100%; height: auto; }
 #rank-chart { min-width: 990px; }
-#top-chart { min-width: 530px; max-width: 720px; margin-inline: auto; }
+#top-chart { min-width: 530px; max-width: 720px; }
 [hidden] { display: none !important; }
 .scroll-note { display: none; color: var(--muted); font-size: .85rem; }
 .summary { margin-top: 18px; }
