@@ -25,16 +25,21 @@ for route, (title, source) in pages.items():
         current = ' aria-current="page"' if target == route else ""
         tabs.append(f'<a href="{prefix}{target}"{current}>{label}</a>')
     nav = (
-        '<div class="site-banner"><div class="site-brand">'
-        f'<a href="{prefix}">B-READY 2025</a>'
-        '<a class="site-github" href="https://github.com/wwiecek/bready">GitHub repository</a>'
-        '</div><nav aria-label="Project pages" class="site-nav">'
-        f'{"".join(tabs)}</nav></div>'
+        '<div class="site-banner">'
+        f'<a class="site-brand" href="{prefix}">B-READY 2025</a>'
+        '<nav aria-label="Project pages" class="site-nav">'
+        f'{"".join(tabs)}</nav>'
+        '<a class="site-github" href="https://github.com/wwiecek/bready">GitHub</a>'
+        '</div>'
     )
     html = Path(source).read_text(encoding="utf-8")
     if route:
         html = re.sub(r"<title>.*?</title>",
                       f"<title>{escape(title)} | B-READY 2025</title>", html, count=1)
+    else:
+        html = html.replace("<body>", '<body class="site-sensitivity">', 1)
+        nav += '\n<div class="site-report">'
+        html = html.replace("</body>", "</div>\n</body>", 1)
     html = html.replace("</head>", f'<link rel="stylesheet" href="{prefix}site.css">\n</head>', 1)
     html, inserted = re.subn(r"<body([^>]*)>", lambda match: match[0] + "\n" + nav,
                              html, count=1)

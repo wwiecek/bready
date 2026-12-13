@@ -148,6 +148,7 @@
     const values = data.metrics[id][setting];
     const count = values.n.toLocaleString("en-GB");
     get("removal").hidden = !removed;
+    get("target-percent").textContent = `${state.removal}%`;
     get("interval").hidden = !sampled;
     get("bar-legend").hidden = sampled;
     get("chart-title").textContent =
@@ -162,8 +163,8 @@
     } else {
       get("caption").textContent = `Bars show each country’s largest fall and largest rise in rank across ${count} scenarios.`;
     }
-    get("median-max").textContent = values.median.toFixed(1);
-    get("maximum-max").textContent = values.maximum.toFixed(1);
+    get("median-max").textContent = values.median;
+    get("maximum-max").textContent = values.maximum;
     get("rank-stat-note").textContent = pillar ? "Single omission scenario" :
       `Averaged over ${count} ${sampled ? "draws" : "scenarios"}`;
     rankChart(id, setting, sampled, weighted ? data.weightBound : data.removalBound);

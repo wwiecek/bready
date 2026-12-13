@@ -47,8 +47,7 @@ p { line-height: 1.55; }
 .weight-example p { margin-bottom: 6px; }
 </style>
 
-[Back to the replication results](review.html)
- · [Explore the weight wheel](weight-wheel.html)
+[Explore the weight wheel](weight-wheel.html)
 
 The overall score averages **30 topic–pillar scores**. Each of the ten topics
 contributes 10% and each of the three pillars contributes one third. Within
