@@ -148,21 +148,38 @@
     const values = data.metrics[id][setting];
     const count = values.n.toLocaleString("en-GB");
     get("removal").hidden = !removed;
-    get("target-percent").textContent = `${state.removal}%`;
     get("interval").hidden = !sampled;
     get("bar-legend").hidden = sampled;
-    get("chart-title").textContent =
+    const pillarName = pillar ? data.pillars[Number(pillar) - 1] : null;
+    get("chart-title").textContent = pillarName ?
+      `${state.experiments}: ${pillarName} pillar` :
       document.querySelector("#experiments [aria-pressed=true]").textContent.trim();
+    let description;
     if (removed) {
       const group = {A0: "indicators", A1: "subcategories", A2: "categories"}[id];
-      get("caption").textContent = `Central ${state.interval}% of rank changes with dots for means. Each of ${count} draws removes ${values.groupPercent} of eligible ${group} across the 30 topic-pillar pairs. Positive values mean a rise in rank.`;
+      description = `In each draw, eligible ${group} were removed at random within each topic–pillar pair (${values.groupPercent} overall). The points freed up went to the remaining components.`;
     } else if (weighted) {
-      get("caption").textContent = `Central ${state.interval}% of rank changes across ${count} draws with dots for means. B1–B4 share a vertical scale.`;
-    } else if (pillar) {
-      get("caption").textContent = `Rank changes after removing the ${data.pillars[Number(pillar) - 1]} pillar across all topics.`;
+      const range = {B1: "0.67 and 1.5", B2: "0.5 and 2", B3: "0.25 and 4"}[id];
+      description = range ?
+        `Weights at every level, from topics to indicators, were multiplied by random factors (95% between ${range}), then rescaled within each group.` :
+        "In each draw, weights varied most for topics and pillars, less for categories and subcategories, and least for indicators.";
     } else {
-      get("caption").textContent = `Bars show each country’s largest fall and largest rise in rank across ${count} scenarios.`;
+      const omission = {
+        A3: "Each topic was removed in turn, across all three pillars.",
+        A4: "Every combination of two topics was removed in turn, across all three pillars.",
+        A5: `The ${pillarName} pillar was removed across all topics.`,
+        A6: "One pillar was removed from one topic at a time, trying every topic–pillar pair.",
+        A7: "Every combination of two topic–pillar pairs was removed in turn."
+      }[id];
+      description = `${omission} The remaining topic–pillar pairs were given equal weight.`;
     }
+    get("scenario-description").textContent = description;
+    const intervalCaption = `Central ${state.interval}% of rank changes, with dots for means.`;
+    get("caption").textContent = sampled ?
+      `${intervalCaption} ${weighted ? "B1–B4 share a vertical scale." :
+        "Positive values mean a rise in rank."}` :
+      pillar ? "Bars show each country’s change in rank." :
+        `Bars show each country’s largest fall and largest rise in rank across ${count} scenarios.`;
     get("median-max").textContent = values.median;
     get("maximum-max").textContent = values.maximum;
     get("rank-stat-note").textContent = pillar ? "Single omission scenario" :

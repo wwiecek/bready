@@ -171,7 +171,8 @@ p { margin: 0; }
 button { font: inherit; color: var(--ink); background: white; cursor: pointer;
   border: 1px solid #8da9aa; padding: 3px 6px; border-radius: 5px; font-size: .82rem; }
 .removals button, .weight-variations button { text-align: left; }
-.control-note { flex: 0 0 100%; font-size: .8rem; color: var(--muted); }
+#interval { align-items: center; margin-top: 8px; }
+#interval strong { flex: 0 1 auto; margin-right: 4px; }
 button[aria-pressed="true"] { color: white; background: #096769; border-color: #096769; }
 :focus-visible { outline: 2px solid #087e7d; outline-offset: 3px; }
 .charts { display: grid; gap: 14px; min-width: 0; }
@@ -180,6 +181,9 @@ button[aria-pressed="true"] { color: white; background: #096769; border-color: #
 .chart-heading { display: flex; gap: 8px 22px; flex-wrap: wrap;
   align-items: start; justify-content: space-between; }
 .chart-heading > div:first-child { flex: 1 1 275px; }
+.scenario-description { margin: 6px 0 8px; padding: 6px 10px;
+  background: #e7f2f1; border-left: 3px solid #096769; border-radius: 0 5px 5px 0; }
+.scenario-description strong { display: block; color: #096769; font-size: .9rem; }
 #caption, .chart-note { color: var(--muted); font-size: .9rem; }
 .statistics { padding: 8px 12px; background: #e7f2f1;
   border: 1px solid #c8dfdc; border-radius: 8px; }
@@ -277,16 +281,16 @@ button[aria-pressed="true"] { color: white; background: #096769; border-color: #
 <div id="experiments">
 <h3>Remove …</h3>
 <div class="options removals" role="group" aria-label="Removal experiments">
-  <button type="button" value="A0" aria-pressed="true">A0 · Indicators</button>
-  <button type="button" value="A1" aria-pressed="false">A1 · Subcategories</button>
-  <button type="button" value="A2" aria-pressed="false">A2 · Categories</button>
-  <button type="button" value="A3" aria-pressed="false">A3 · One topic</button>
-  <button type="button" value="A4" aria-pressed="false">A4 · Two topics</button>
+  <button type="button" value="A0" aria-pressed="true">A0: Indicators</button>
+  <button type="button" value="A1" aria-pressed="false">A1: Subcategories</button>
+  <button type="button" value="A2" aria-pressed="false">A2: Categories</button>
+  <button type="button" value="A3" aria-pressed="false">A3: One topic</button>
+  <button type="button" value="A4" aria-pressed="false">A4: Two topics</button>
   <button type="button" value="A5.1" aria-pressed="false">A5.1: Regulatory F. pillar</button>
   <button type="button" value="A5.2" aria-pressed="false">A5.2: Public Services pillar</button>
   <button type="button" value="A5.3" aria-pressed="false">A5.3: Operational Eff. pillar</button>
-  <button type="button" value="A6" aria-pressed="false">A6 · One topic-pillar pair</button>
-  <button type="button" value="A7" aria-pressed="false">A7 · Two topic-pillar pairs</button>
+  <button type="button" value="A6" aria-pressed="false">A6: One topic-pillar pair</button>
+  <button type="button" value="A7" aria-pressed="false">A7: Two topic-pillar pairs</button>
 </div>
 <h3 style="margin-top: 9px">Vary weights</h3>
 <div class="options weight-variations" role="group" aria-label="Weight uncertainty experiments">
@@ -298,19 +302,9 @@ button[aria-pressed="true"] { color: white; background: #096769; border-color: #
 </div>
 <div class="options" id="removal" role="group" aria-label="Target removal rate">
   <strong>Target removal</strong>
-  <p class="control-note">Each draw removes about <span id="target-percent">20%</span> of eligible items at random and recalculates weights.</p>
   <button type="button" value="20" aria-pressed="true">20%</button>
   <button type="button" value="30" aria-pressed="false">30%</button>
   <button type="button" value="40" aria-pressed="false">40%</button>
-</div>
-<div class="options" id="interval" role="group" aria-label="Central interval">
-  <strong>Central interval</strong>
-  <p class="control-note">From among 10,000 draws</p>
-  <button type="button" value="50" aria-pressed="false">50%</button>
-  <button type="button" value="80" aria-pressed="false">80%</button>
-  <button type="button" value="90" aria-pressed="true">90%</button>
-  <button type="button" value="95" aria-pressed="false">95%</button>
-  <button type="button" value="99" aria-pressed="false">99%</button>
 </div>
 </aside>
 
@@ -318,7 +312,11 @@ button[aria-pressed="true"] { color: white; background: #096769; border-color: #
 <section class="chart" aria-labelledby="chart-title">
 <div class="chart-heading">
 <div>
-<h2 id="chart-title">A0 · Indicators</h2>
+<h2 id="chart-title">A0: Indicators</h2>
+<p class="scenario-description" aria-live="polite">
+  <strong>What happened:</strong>
+  <span id="scenario-description"></span>
+</p>
 <p id="caption" aria-live="polite">Dots show the mean rank change. Positive values mean a rise in rank.</p>
 <div class="legend" id="bar-legend" hidden>
 <span><i class="swatch rise"></i>Rise in rank</span>
@@ -336,6 +334,14 @@ button[aria-pressed="true"] { color: white; background: #096769; border-color: #
 </div>
 </div>
 <p class="scroll-note">Scroll the chart horizontally to see all country codes.</p>
+<div class="options" id="interval" role="group" aria-labelledby="interval-label">
+  <strong id="interval-label">Change the width of the interval in this plot</strong>
+  <button type="button" value="50" aria-pressed="false">50%</button>
+  <button type="button" value="80" aria-pressed="false">80%</button>
+  <button type="button" value="90" aria-pressed="true">90%</button>
+  <button type="button" value="95" aria-pressed="false">95%</button>
+  <button type="button" value="99" aria-pressed="false">99%</button>
+</div>
 <div class="plot-scroll" tabindex="0" role="region" aria-label="Rank change chart">
 
 <svg id="rank-chart" viewBox="0 0 1150 405" role="img" aria-labelledby="rank-svg-title"></svg>
