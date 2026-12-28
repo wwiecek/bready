@@ -2,7 +2,7 @@
 
 [Open the B-READY 2025 website](https://wwiecek.github.io/bready/).
 The site opens on the sensitivity analysis and includes the replication results,
-interactive weight exploration and weight wheel.
+interactive weight exploration, weight wheel and PCA of economy profiles.
 
 The [replication](replication/README.md) rebuilds the World Bank’s scores for
 101 countries. The [sensitivity analysis](sensitivity/group-drop/README.md)
@@ -22,6 +22,7 @@ Rscript replication/run.R
 Rscript -e 'source("sensitivity/group-drop/run.R"); run_drop_experiments(); run_drop_variants()'
 Rscript -e 'source("sensitivity/weight-uncertainty/run.R"); run_weight_uncertainty()'
 Rscript -e 'rmarkdown::render("sensitivity/group-drop/review.Rmd", output_file = "sensitivity-report.html", output_dir = getwd(), knit_root_dir = getwd())'
+Rscript -e 'rmarkdown::render("website/pca/pca.Rmd", knit_root_dir = getwd())'
 ```
 
 Preview the static site with Python 3:
@@ -33,7 +34,7 @@ python3 -m http.server 8000 --directory website/_site
 
 Open <http://localhost:8000/>. Commit the updated sources, rendered HTML and
 `sensitivity/group-drop/robustness.csv` and push to `main`. The
-[Pages workflow](.github/workflows/pages.yml) assembles and deploys the four
+[Pages workflow](.github/workflows/pages.yml) assembles and deploys the
 checked-in reports and their static assets. The workflow runs without R or
 access to the raw inputs and intermediate outputs. GitHub Pages uses **GitHub
 Actions** as the publishing source.

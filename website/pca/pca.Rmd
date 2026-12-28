@@ -1,0 +1,129 @@
+---
+pagetitle: "PCA | B-READY 2025"
+output:
+  html_document:
+    self_contained: true
+    theme: null
+    highlight: null
+    mathjax: null
+---
+
+<style>
+:root { color-scheme: light; --ink: #19303d; --muted: #526a75; --teal: #096769; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #f2f6f6; color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+.pca-page { max-width: 1230px; padding: 0 clamp(12px, 3vw, 30px) 20px; margin: 0 auto; }
+.pca-header { border-bottom: 1px solid #c8dada; padding-bottom: 14px; margin-bottom: 18px; }
+.pca-header h1 { font-size: clamp(30px, 4vw, 44px); line-height: 1.13; letter-spacing: -.035em; }
+.pca-header h1, .pca-panel h2 { margin: 0 0 6px; }
+.pca-header p, .pca-panel p { margin: 0; }
+.pca-charts { display: grid; grid-template-columns: 1.12fr 1fr; gap: 14px; align-items: start; }
+.pca-panel { min-width: 0; padding: clamp(12px, 2vw, 18px); background: white;
+  border: 1px solid #dce7e8; border-radius: 10px; }
+.pca-panel h2 { font-size: 1.22rem; }
+.pca-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 10px 0; }
+.pca-toolbar label { font-weight: 650; font-size: .9rem; }
+.pca-toolbar select { max-width: 100%; border: 1px solid #8da9aa; border-radius: 5px;
+  padding: 4px 8px; font: inherit; color: var(--ink); background: white; }
+.pca-toolbar select:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.pca-note, .pca-method, #pca-economy-summary { color: var(--muted); font-size: .9rem; }
+.pca-legend { display: grid; grid-template-columns: max-content minmax(90px, 135px); align-items: baseline;
+  gap: 10px; color: var(--muted); font-size: .78rem; margin: 0 0 5px; }
+.pca-gradient { height: 8px; border-radius: 2px; }
+.pca-legend-labels { display: flex; justify-content: space-between; margin-top: 1px; }
+.pca-panel svg { display: block; width: 100%; height: auto; color: var(--ink); }
+.pca-panel svg text { font-family: system-ui, sans-serif; fill: currentColor; }
+.pca-point { cursor: pointer; }
+.pca-point[aria-pressed="true"] circle { stroke: var(--ink); stroke-width: 1.8px; }
+.pca-point:focus { outline: none; }
+.pca-point:focus circle { stroke: var(--ink); stroke-width: 2px; }
+.pca-method { margin-top: 15px; }
+.pca-method summary { cursor: pointer; color: var(--teal); font-weight: 650; }
+.pca-method p { margin: .45rem 0; max-width: 85ch; }
+@media (max-width: 830px) {
+  .pca-charts { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
+
+```{=html}
+<main class="pca-page">
+  <header class="pca-header">
+    <h1>PCA of economy profiles</h1>
+    <p>Compare relative strengths and weaknesses across the ten B-READY topics for all 101 economies.</p>
+  </header>
+
+  <div class="pca-charts">
+    <section class="pca-panel" aria-labelledby="pca-scatter-title">
+      <h2 id="pca-scatter-title">Economies in the first two principal components</h2>
+      <p class="pca-note">Hover over a point to preview its topic scores. Click or tap to keep it selected.</p>
+      <div class="pca-toolbar">
+        <label for="pca-economy">Economy</label>
+        <select id="pca-economy"></select>
+      </div>
+      <div class="pca-legend">
+        <span>Overall score</span>
+        <div>
+          <div id="pca-gradient" class="pca-gradient"></div>
+          <div class="pca-legend-labels"><span id="pca-low"></span><span id="pca-high"></span></div>
+        </div>
+      </div>
+      <svg id="pca-scatter" viewBox="0 0 550 390" role="group"
+           aria-label="Scatterplot of economies on PC1 and PC2, coloured by overall score"></svg>
+    </section>
+
+    <section class="pca-panel" aria-labelledby="pca-economy-name">
+      <h2 id="pca-economy-name"></h2>
+      <p id="pca-economy-summary" aria-live="polite"></p>
+      <p class="pca-note">Topic scores averaged across the three pillars, on a 0–100 scale.</p>
+      <svg id="pca-radar" viewBox="0 0 480 390" role="img"></svg>
+    </section>
+  </div>
+
+  <details class="pca-method" open>
+    <summary>How to read the plot</summary>
+    <p>Moving right generally means stronger Business Insolvency relative to Labour,
+      Taxation and Financial Services. Moving up generally means stronger Business Entry
+      relative to the other topics. Economies far apart with similar overall scores are
+      candidates for rank reversals when topic weights change.</p>
+    <p>We subtract each economy’s average from its ten topic scores, then centre each
+      topic across economies before running principal component analysis. Topic scores
+      are kept in score points, so topics with more variation can have more influence.</p>
+  </details>
+</main>
+```
+
+```{r pca, echo=FALSE, results='asis', message=FALSE}
+library(dplyr)
+library(tidyr)
+
+scores <- readRDS("data/aggregate_scores.rds")
+topics <- readRDS("data/published.rds")$topics |>
+  mutate(topic_name = if_else(topic == "LABOR", "Labour", topic_name))
+profiles <- scores$topic |>
+  select(iso3, topic, score) |>
+  pivot_wider(names_from = topic, values_from = score) |>
+  inner_join(select(scores$overall, iso3, economy, rank, overall = score),
+             by = "iso3", relationship = "one-to-one") |>
+  arrange(economy)
+
+topic_scores <- as.matrix(select(profiles, all_of(topics$topic)))
+stopifnot(nrow(profiles) == nrow(scores$overall), ncol(topic_scores) == 10L,
+          max(abs(rowMeans(topic_scores) - profiles$overall)) < 1e-8)
+pca <- prcomp(topic_scores - rowMeans(topic_scores), center = TRUE, scale. = FALSE)
+
+# Fix the sign so higher Insolvency and Entry loadings point right and up.
+direction <- sign(c(pca$rotation["BI", 1], pca$rotation["BE", 2]))
+coordinates <- sweep(pca$x[, 1:2], 2, direction, "*")
+economies <- profiles |>
+  transmute(iso3, economy, rank, overall, pc1 = coordinates[, 1],
+            pc2 = coordinates[, 2], topics = lapply(seq_len(n()), function(i) {
+              unname(topic_scores[i, ])
+            }))
+
+payload <- list(topics = topics$topic_name, economies = economies,
+                explained = head(100 * pca$sdev^2 / sum(pca$sdev^2), 2))
+json <- jsonlite::toJSON(payload, auto_unbox = TRUE, digits = 8)
+cat('<script type="application/json" id="pca-data">', json, '</script>',
+    sep = "\n")
+cat('<script>', readr::read_file("website/pca/pca.js"), '</script>', sep = "\n")
+```

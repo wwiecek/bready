@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+
+
+<title>PCA | B-READY 2025</title>
+
+<script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
+// be compatible with the behavior of Pandoc < 2.8).
+document.addEventListener('DOMContentLoaded', function(e) {
+  var hs = document.querySelectorAll("div.section[class*='level'] > :first-child");
+  var i, h, a;
+  for (i = 0; i < hs.length; i++) {
+    h = hs[i];
+    if (!/^h[1-6]$/i.test(h.tagName)) continue;  // it should be a header h1-h6
+    a = h.attributes;
+    while (a.length > 0) h.removeAttribute(a[0].name);
+  }
+});
+</script>
+
+<style type="text/css">
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+span.underline{text-decoration: underline;}
+div.column{display: inline-block; vertical-align: top; width: 50%;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+</style>
+
+
+
+
+
+
+
+
+
+
+
+</head>
+
+<body>
+
+
+
+
+
+
+
+<style>
+:root { color-scheme: light; --ink: #19303d; --muted: #526a75; --teal: #096769; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #f2f6f6; color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+.pca-page { max-width: 1230px; padding: 0 clamp(12px, 3vw, 30px) 20px; margin: 0 auto; }
+.pca-header { border-bottom: 1px solid #c8dada; padding-bottom: 14px; margin-bottom: 18px; }
+.pca-header h1 { font-size: clamp(30px, 4vw, 44px); line-height: 1.13; letter-spacing: -.035em; }
+.pca-header h1, .pca-panel h2 { margin: 0 0 6px; }
+.pca-header p, .pca-panel p { margin: 0; }
+.pca-charts { display: grid; grid-template-columns: 1.12fr 1fr; gap: 14px; align-items: start; }
+.pca-panel { min-width: 0; padding: clamp(12px, 2vw, 18px); background: white;
+border: 1px solid #dce7e8; border-radius: 10px; }
+.pca-panel h2 { font-size: 1.22rem; }
+.pca-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 10px 0; }
+.pca-toolbar label { font-weight: 650; font-size: .9rem; }
+.pca-toolbar select { max-width: 100%; border: 1px solid #8da9aa; border-radius: 5px;
+padding: 4px 8px; font: inherit; color: var(--ink); background: white; }
+.pca-toolbar select:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.pca-note, .pca-method, #pca-economy-summary { color: var(--muted); font-size: .9rem; }
+.pca-legend { display: grid; grid-template-columns: max-content minmax(90px, 135px); align-items: baseline;
+gap: 10px; color: var(--muted); font-size: .78rem; margin: 0 0 5px; }
+.pca-gradient { height: 8px; border-radius: 2px; }
+.pca-legend-labels { display: flex; justify-content: space-between; margin-top: 1px; }
+.pca-panel svg { display: block; width: 100%; height: auto; color: var(--ink); }
+.pca-panel svg text { font-family: system-ui, sans-serif; fill: currentColor; }
+.pca-point { cursor: pointer; }
+.pca-point[aria-pressed="true"] circle { stroke: var(--ink); stroke-width: 1.8px; }
+.pca-point:focus { outline: none; }
+.pca-point:focus circle { stroke: var(--ink); stroke-width: 2px; }
+.pca-method { margin-top: 15px; }
+.pca-method summary { cursor: pointer; color: var(--teal); font-weight: 650; }
+.pca-method p { margin: .45rem 0; max-width: 85ch; }
+@media (max-width: 830px) {
+.pca-charts { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
+<main class="pca-page">
+  <header class="pca-header">
+    <h1>PCA of economy profiles</h1>
+    <p>Compare relative strengths and weaknesses across the ten B-READY topics for all 101 economies.</p>
+  </header>
+
+  <div class="pca-charts">
+    <section class="pca-panel" aria-labelledby="pca-scatter-title">
+      <h2 id="pca-scatter-title">Economies in the first two principal components</h2>
+      <p class="pca-note">Hover over a point to preview its topic scores. Click or tap to keep it selected.</p>
+      <div class="pca-toolbar">
+        <label for="pca-economy">Economy</label>
+        <select id="pca-economy"></select>
+      </div>
+      <div class="pca-legend">
+        <span>Overall score</span>
+        <div>
+          <div id="pca-gradient" class="pca-gradient"></div>
+          <div class="pca-legend-labels"><span id="pca-low"></span><span id="pca-high"></span></div>
+        </div>
+      </div>
+      <svg id="pca-scatter" viewBox="0 0 550 390" role="group" aria-label="Scatterplot of economies on PC1 and PC2, coloured by overall score"></svg>
+    </section>
+
+    <section class="pca-panel" aria-labelledby="pca-economy-name">
+      <h2 id="pca-economy-name"></h2>
+      <p id="pca-economy-summary" aria-live="polite"></p>
+      <p class="pca-note">Topic scores averaged across the three pillars, on a 0–100 scale.</p>
+      <svg id="pca-radar" viewBox="0 0 480 390" role="img"></svg>
+    </section>
+  </div>
+
+  <details class="pca-method" open>
+    <summary>How to read the plot</summary>
+    <p>Moving right generally means stronger Business Insolvency relative to Labour,
+      Taxation and Financial Services. Moving up generally means stronger Business Entry
+      relative to the other topics. Economies far apart with similar overall scores are
+      candidates for rank reversals when topic weights change.</p>
+    <p>We subtract each economy’s average from its ten topic scores, then centre each
+      topic across economies before running principal component analysis. Topic scores
+      are kept in score points, so topics with more variation can have more influence.</p>
+  </details>
+</main>
+<script type="application/json" id="pca-data">
+{"topics":["Business Entry","Business Location","Utility Services","Labour","Financial Services","International Trade","Taxation","Dispute Resolution","Market Competition","Business Insolvency"],"economies":[{"iso3":"AGO","economy":"Angola","rank":85,"overall":49.07010865,"pc1":-18.9785807,"pc2":9.08953759,"topics":[74.12387015,47.82767085,55.59095119,68.9660644,58.63211043,23.58086278,51.76878859,40.67045311,43.98475944,25.55555556]},{"iso3":"ARM","economy":"Armenia","rank":37,"overall":66.71011388,"pc1":-17.96952736,"pc2":16.41794447,"topics":[95.95418596,68.49087666,72.51569288,67.00175551,85.03594112,55.2553669,67.50370629,57.95765206,58.2125085,39.17345296]},{"iso3":"AZE","economy":"Azerbaijan","rank":38,"overall":65.9817854,"pc1":-20.57855666,"pc2":11.35847283,"topics":[86.02885251,70.99202653,83.04772463,64.00163999,87.16080425,54.08558187,67.81343877,65.31146799,45.2837249,36.09259259]},{"iso3":"BHR","economy":"Bahrain","rank":32,"overall":68.38329204,"pc1":22.55426764,"pc2":-9.04159444,"topics":[65.34448532,72.75708167,88.4475229,65.83128622,64.55481162,73.20650961,54.64354502,74.05475065,51.79888549,73.19404187]},{"iso3":"BGD","economy":"Bangladesh","rank":76,"overall":51.9720639,"pc1":-23.1025963,"pc2":-2.35704475,"topics":[63.25727642,53.35212041,62.19617457,72.88816375,62.69951476,51.88501951,48.03361483,45.80563185,39.01375096,20.58937198]},{"iso3":"BRB","economy":"Barbados","rank":59,"overall":58.56708261,"pc1":9.58577881,"pc2":0.50271066,"topics":[67.41382254,48.41467985,82.77863851,65.91467361,70.92907133,59.95938372,43.57542389,50.09644446,41.72263111,54.86605705]},{"iso3":"BEL","economy":"Belgium","rank":18,"overall":71.00141599,"pc1":32.41602114,"pc2":2.67785453,"topics":[83.27011381,61.92945545,80.99491409,66.17746167,79.89556764,78.27588992,44.75897064,65.39962848,64.56612645,84.74603175]},{"iso3":"BEN","economy":"Benin","rank":56,"overall":60.21464333,"pc1":6.82700856,"pc2":14.26307213,"topics":[84.50500368,63.16868313,73.5268836,54.65771523,66.93987605,58.01673846,63.43690737,40.99849511,39.97382793,56.92230274]},{"iso3":"BTN","economy":"Bhutan","rank":71,"overall":53.44694861,"pc1":-28.66453949,"pc2":1.79660445,"topics":[64.27060565,65.75007445,64.13461026,55.50595597,73.28372985,54.17461248,46.60116475,61.34539694,37.34315053,12.06018519]},{"iso3":"BIH","economy":"Bosnia and Herzegovina","rank":62,"overall":56.91335513,"pc1":-2.88755214,"pc2":-21.51800472,"topics":[52.06349206,58.10578255,55.00825836,69.72844215,75.77878569,67.11542056,51.75164857,41.61524613,51.74275776,46.22371751]},{"iso3":"BWA","economy":"Botswana","rank":65,"overall":56.70750771,"pc1":-4.7473999,"pc2":12.89882456,"topics":[81.61921503,47.7672723,68.95071978,66.87853276,66.11898822,61.25952783,43.60655959,45.37972385,47.38434681,38.11019094]},{"iso3":"BGR","economy":"Bulgaria","rank":23,"overall":70.0045205,"pc1":6.13156314,"pc2":0.30707068,"topics":[80.42213347,69.96621488,81.92201968,65.34163191,72.02667575,71.54010586,69.13038443,66.02633325,63.189432,60.48027375]},{"iso3":"BFA","economy":"Burkina Faso","rank":80,"overall":51.3564603,"pc1":0.53736251,"pc2":-4.29282748,"topics":[60.77055502,48.42089558,59.11057834,59.08110589,59.73140744,52.02202361,50.80826787,39.53916316,42.12095003,41.95965608]},{"iso3":"CPV","economy":"Cabo Verde","rank":79,"overall":51.60191775,"pc1":-7.23990543,"pc2":-15.65432582,"topics":[51.30644668,55.18283517,58.91628562,71.1277886,67.54404691,49.987478,50.616485,29.55103229,41.46894505,40.31783414]},{"iso3":"KHM","economy":"Cambodia","rank":69,"overall":54.12210212,"pc1":-34.34059924,"pc2":-14.70279288,"topics":[55.6277349,52.48930614,63.54576043,71.65078898,84.4503711,51.42689828,68.03589207,36.37343685,38.77823991,18.84259259]},{"iso3":"CMR","economy":"Cameroon","rank":81,"overall":50.56182558,"pc1":15.77075053,"pc2":-22.50349662,"topics":[43.01079992,38.10713549,62.51782656,60.08162383,52.02854772,55.21572848,60.39736359,34.70628621,42.00633135,57.54661261]},{"iso3":"CAN","economy":"Canada","rank":10,"overall":73.46515694,"pc1":20.21276314,"pc2":-5.57319966,"topics":[79.44700728,61.62660571,87.60236406,78.42241878,81.25463348,72.52449099,64.63679464,68.32351353,58.93894219,81.87479871]},{"iso3":"CAF","economy":"Central African Republic","rank":98,"overall":36.82440759,"pc1":5.09284719,"pc2":-10.68411,"topics":[39.97635582,38.81848106,40.57550695,51.53344513,39.84744073,23.88334475,24.58251266,43.80024881,34.3008141,30.92592593]},{"iso3":"TCD","economy":"Chad","rank":97,"overall":38.46768759,"pc1":-2.11106581,"pc2":-15.41795636,"topics":[41.54519813,41.72703564,30.3059635,53.4263911,48.03340503,30.39870368,39.9008359,38.16554464,29.58120573,31.59259259]},{"iso3":"COL","economy":"Colombia","rank":26,"overall":69.40374743,"pc1":16.07998584,"pc2":7.50741852,"topics":[85.40594243,66.59340469,87.73155648,69.60725735,82.9743958,48.33814461,53.29542846,65.96498119,60.8111459,73.31521739]},{"iso3":"COD","economy":"Congo, Dem. Rep.","rank":90,"overall":45.71279758,"pc1":-2.56350808,"pc2":0.90290456,"topics":[58.18832447,42.41071761,55.72759933,51.92961077,48.22081208,60.97102946,38.38617303,39.85558277,33.84553371,27.59259259]},{"iso3":"COG","economy":"Congo, Rep.","rank":96,"overall":40.71489396,"pc1":0.76038766,"pc2":-23.83631983,"topics":[32.59476962,42.26288053,42.672954,56.81126427,56.02019041,34.44902052,33.79127263,36.44464934,37.73553619,34.36640212]},{"iso3":"CRI","economy":"Costa Rica","rank":40,"overall":64.96964416,"pc1":12.91284375,"pc2":-9.75463681,"topics":[63.9188866,72.10915526,81.13544306,64.01735107,74.92928366,56.74608872,54.57166526,53.9168345,63.97463437,64.37709915]},{"iso3":"HRV","economy":"Croatia","rank":8,"overall":73.72160922,"pc1":16.1491941,"pc2":3.59730775,"topics":[87.56627535,68.70905838,86.77764568,74.93192152,68.78264208,84.71502029,64.77740832,64.9277124,63.2507742,72.777634]},{"iso3":"CYP","economy":"Cyprus","rank":46,"overall":62.46588387,"pc1":-0.53160047,"pc2":11.42847863,"topics":[82.28520815,61.82737136,83.17685915,65.95876259,65.02502622,62.9627654,55.01933766,49.56932907,51.89542819,46.93875086]},{"iso3":"CZE","economy":"Czechia","rank":7,"overall":73.88489791,"pc1":22.85360287,"pc2":2.19049128,"topics":[87.31089501,69.75598743,80.59977239,68.01652708,78.50126834,78.29680301,64.00811173,66.18289089,64.79065241,81.38607085]},{"iso3":"CIV","economy":"Côte d'Ivoire","rank":68,"overall":54.43345098,"pc1":4.04376551,"pc2":1.14495675,"topics":[69.69463504,45.2244465,65.74153433,70.77410013,56.20916022,40.96390439,51.99213356,50.35216218,43.19063447,50.19179894]},{"iso3":"ECU","economy":"Ecuador","rank":57,"overall":59.45067055,"pc1":-10.51020241,"pc2":4.84395794,"topics":[73.985501,66.93705581,71.38001334,60.98770362,63.45291961,63.36686365,51.77134158,51.08184554,59.59545126,31.94801012]},{"iso3":"SLV","economy":"El Salvador","rank":73,"overall":52.95193047,"pc1":-32.35714258,"pc2":-16.97543337,"topics":[45.86800879,69.91619319,64.75255461,61.60695574,71.85117588,53.70474158,47.16209281,54.69225024,52.29866518,7.66666667]},{"iso3":"GNQ","economy":"Equatorial Guinea","rank":100,"overall":35.25962443,"pc1":-1.20867469,"pc2":-19.79979741,"topics":[32.153282,38.60263864,34.18464954,57.89194157,44.32679926,33.71369468,28.38832205,33.61282509,20.79616548,28.92592593]},{"iso3":"EST","economy":"Estonia","rank":3,"overall":75.90655505,"pc1":22.75422902,"pc2":3.27198132,"topics":[89.44775132,77.81353883,81.81068816,67.1693586,74.56139454,84.54474366,68.40752225,70.60862897,62.30509875,82.3968254]},{"iso3":"SWZ","economy":"Eswatini","rank":70,"overall":53.87029818,"pc1":-12.05490553,"pc2":14.74438639,"topics":[80.50906636,56.80201123,63.19588768,66.99920878,59.04734509,57.19663048,42.32917043,42.90514099,39.86057273,29.85794801]},{"iso3":"GMB","economy":"Gambia, The","rank":95,"overall":42.32795937,"pc1":11.19964115,"pc2":-7.69594135,"topics":[48.64969136,39.94420496,45.19522695,53.22406714,50.63511845,42.8174556,28.41913659,39.29113458,32.46334639,42.64021164]},{"iso3":"GEO","economy":"Georgia","rank":4,"overall":75.09480433,"pc1":8.92302919,"pc2":2.2157254,"topics":[89.15182415,79.51452506,79.19151323,74.84995928,82.05786334,72.01201211,68.91011229,74.08631096,58.11152352,73.06239936]},{"iso3":"GHA","economy":"Ghana","rank":63,"overall":56.86534567,"pc1":-5.32122739,"pc2":-0.88723098,"topics":[69.2067541,58.73465514,65.21719454,71.4664464,72.0196666,53.47589089,50.39913795,47.8915761,34.33935724,45.90277778]},{"iso3":"GRC","economy":"Greece","rank":27,"overall":69.33596967,"pc1":24.80571144,"pc2":15.29314,"topics":[93.77576609,55.06544122,86.62781342,65.6471784,62.59648656,75.91866312,57.37885104,60.19021544,61.92135874,74.23792271]},{"iso3":"HKG","economy":"Hong Kong SAR, China","rank":28,"overall":69.29727174,"pc1":-19.22411521,"pc2":4.11496819,"topics":[83.35398754,70.98402793,86.01355069,74.41304908,72.86401011,73.67679756,67.84594427,60.67737497,69.72374294,33.42023234]},{"iso3":"HUN","economy":"Hungary","rank":16,"overall":71.3379924,"pc1":8.97866553,"pc2":-4.30761292,"topics":[76.69272909,73.68420983,83.73350019,73.50149779,78.77726672,78.73445974,54.87281124,61.18164257,68.45649399,63.74531286]},{"iso3":"ISL","economy":"Iceland","rank":43,"overall":63.71981938,"pc1":-9.64369234,"pc2":7.29620153,"topics":[81.88382926,67.8889111,73.35752791,65.18563681,75.97915442,67.89491177,57.38567658,52.53507634,54.23972982,40.84773982]},{"iso3":"IDN","economy":"Indonesia","rank":48,"overall":62.20844985,"pc1":6.54578411,"pc2":-7.33288441,"topics":[65.82008246,66.93924347,70.29891465,60.36693117,70.04571473,58.14594366,56.69813291,60.00095635,58.74120389,55.0273752]},{"iso3":"IRL","economy":"Ireland","rank":13,"overall":72.54571267,"pc1":2.11084102,"pc2":2.29927385,"topics":[88.13097994,63.82011248,80.90142349,77.31618848,75.26439843,79.99173315,71.21718784,63.59890312,64.33507491,60.88112491]},{"iso3":"ISR","economy":"Israel","rank":36,"overall":67.07360069,"pc1":19.01764633,"pc2":9.88395377,"topics":[84.7384374,58.81239433,84.88668161,60.5137549,78.05779009,63.58616032,47.8403941,61.98895228,62.46453597,67.84690591]},{"iso3":"ITA","economy":"Italy","rank":12,"overall":72.95194944,"pc1":16.50053995,"pc2":5.08064369,"topics":[84.56865643,83.58691311,86.2052251,63.14975914,73.9964229,79.43368946,54.47540344,64.52047129,70.66901864,68.9139349]},{"iso3":"JAM","economy":"Jamaica","rank":55,"overall":60.55389609,"pc1":-2.58133674,"pc2":5.52329436,"topics":[80.92620095,57.91265036,62.91587648,68.84755468,79.0251408,58.07323592,55.83474471,48.73787338,41.54734336,51.71834023]},{"iso3":"JOR","economy":"Jordan","rank":51,"overall":61.68156193,"pc1":5.437317,"pc2":-4.97591202,"topics":[68.15418803,62.45661027,74.87782105,62.58450743,73.420569,57.7029646,63.98526005,45.47811035,50.20361011,57.95197838]},{"iso3":"KAZ","economy":"Kazakhstan","rank":29,"overall":69.17032784,"pc1":8.35237356,"pc2":6.358473,"topics":[85.13822751,68.61931017,83.29649428,75.10959809,71.48144979,67.63753733,55.17229101,67.35108399,54.42356877,63.47371751]},{"iso3":"KOR","economy":"Korea, Rep.","rank":1,"overall":78.23392428,"pc1":25.83081113,"pc2":-5.72667071,"topics":[80.94152337,79.86179974,97.98579549,74.5471582,72.82952904,70.5956456,75.15621938,63.73019213,78.09657312,88.59480676]},{"iso3":"KGZ","economy":"Kyrgyz Republic","rank":54,"overall":60.88001459,"pc1":-24.93769183,"pc2":4.98797751,"topics":[79.65767838,64.26078033,67.59198675,69.85176572,73.40824395,55.28542853,65.10436432,52.04377965,54.96979547,26.62632275]},{"iso3":"LAO","economy":"Lao PDR","rank":86,"overall":48.85163863,"pc1":-24.40551239,"pc2":-13.62688868,"topics":[51.35076114,47.44080679,53.02592027,68.78480491,71.35455157,55.25182285,48.1744821,39.32728312,34.8568795,18.94907407]},{"iso3":"LVA","economy":"Latvia","rank":5,"overall":74.99155354,"pc1":9.57355498,"pc2":5.70834564,"topics":[88.09786982,78.59331303,91.43778337,64.91330378,81.9069399,75.46018028,67.61616929,66.69728475,67.63515145,67.55753968]},{"iso3":"LSO","economy":"Lesotho","rank":83,"overall":49.67632737,"pc1":-20.69977016,"pc2":15.75955743,"topics":[75.22461812,50.22962979,66.08516911,54.41507715,64.82138943,47.24737832,48.15732786,44.13319926,27.82911427,18.62037037]},{"iso3":"MDG","economy":"Madagascar","rank":87,"overall":47.9078964,"pc1":-1.27244153,"pc2":-9.33233312,"topics":[53.48057558,40.61309661,51.69325113,50.44953304,61.31606778,48.34823975,54.38273146,45.62429402,35.61492891,37.55624569]},{"iso3":"MYS","economy":"Malaysia","rank":39,"overall":65.66969396,"pc1":-2.04073306,"pc2":11.64019361,"topics":[85.76048133,61.46365012,85.87465507,69.39711284,73.74010087,56.45892737,55.19685245,64.96037756,54.62966237,49.21511962]},{"iso3":"MLI","economy":"Mali","rank":84,"overall":49.63537055,"pc1":1.75644334,"pc2":-20.81761201,"topics":[41.48719811,48.55700964,62.38393996,57.0173452,60.08149166,54.04906931,54.08373038,37.28919552,39.10198823,42.30273752]},{"iso3":"MLT","economy":"Malta","rank":47,"overall":62.38461151,"pc1":7.9863065,"pc2":9.29484008,"topics":[85.21268739,46.2511656,72.34247143,79.0101563,59.61649932,76.70406082,42.74386516,50.36101705,58.40201235,53.20217966]},{"iso3":"MUS","economy":"Mauritius","rank":45,"overall":63.20162075,"pc1":9.18399484,"pc2":0.27826074,"topics":[82.32242942,63.39298611,52.96978285,69.95721122,67.45441844,59.6369162,65.43468319,45.93165144,59.69758714,65.21854152]},{"iso3":"MEX","economy":"Mexico","rank":50,"overall":62.05844004,"pc1":8.10839232,"pc2":-15.59034114,"topics":[58.46855982,46.50995244,75.79395824,58.71862715,83.53432927,65.21753529,63.52329566,59.87487212,50.50658988,58.43668047]},{"iso3":"MDA","economy":"Moldova","rank":25,"overall":69.75451483,"pc1":1.1243908,"pc2":2.7341221,"topics":[86.35169034,68.74321514,71.92982204,72.07170233,76.49967515,76.6842103,65.1339388,57.35162674,65.24317937,57.53608811]},{"iso3":"MNE","economy":"Montenegro","rank":41,"overall":63.93531574,"pc1":-3.87833457,"pc2":9.28612112,"topics":[83.48508238,61.66625193,77.86897921,63.45890387,76.0615529,61.42555088,58.90430101,54.69088804,55.17783308,46.61381412]},{"iso3":"MAR","economy":"Morocco","rank":44,"overall":63.43864694,"pc1":9.20437743,"pc2":5.48103489,"topics":[73.9466257,73.81588241,80.05269064,51.80636021,68.23651884,74.50111273,43.41855937,58.32195768,60.04285799,50.24390384]},{"iso3":"NAM","economy":"Namibia","rank":75,"overall":52.55752555,"pc1":5.46941504,"pc2":-11.30691525,"topics":[53.35706285,50.82587881,62.89351104,66.10271611,54.37293773,47.81599914,41.09242257,58.24494205,45.56992324,45.29986197]},{"iso3":"NPL","economy":"Nepal","rank":72,"overall":53.21611981,"pc1":-21.30578366,"pc2":-8.07586619,"topics":[58.53816782,48.17764257,63.37245663,62.32427352,71.84025434,46.71059763,59.48576051,60.39487742,37.22920471,24.08796296]},{"iso3":"NZL","economy":"New Zealand","rank":20,"overall":70.42533023,"pc1":-12.45771675,"pc2":0.16789425,"topics":[82.83688823,75.89919861,77.62526851,72.92870362,84.08605834,60.97660573,73.813852,69.98154406,56.86651283,49.23867035]},{"iso3":"MKD","economy":"North Macedonia","rank":34,"overall":67.85841723,"pc1":2.70267813,"pc2":9.84364873,"topics":[88.31696429,61.47033244,83.09382823,73.98970067,82.85956987,64.62725337,51.71558982,53.30662874,61.92917264,57.27513228]},{"iso3":"PAK","economy":"Pakistan","rank":58,"overall":58.84242649,"pc1":2.56971166,"pc2":16.69373005,"topics":[86.64151894,67.37883256,69.01604035,63.92119247,66.78729672,43.0438331,50.06787168,39.69485424,49.47010457,52.40272027]},{"iso3":"PNG","economy":"Papua New Guinea","rank":94,"overall":43.80971196,"pc1":-16.84158024,"pc2":-7.45311825,"topics":[51.67360436,42.2029556,50.36747572,54.04954692,72.08312888,30.72843361,46.5781664,28.53712286,39.42740991,22.44927536]},{"iso3":"PRY","economy":"Paraguay","rank":64,"overall":56.84926587,"pc1":-1.54770889,"pc2":-11.17772894,"topics":[58.69648701,52.45980486,66.37953285,59.61056611,66.67582369,56.4794445,59.96829006,50.56159423,54.52705744,43.13405797]},{"iso3":"PER","economy":"Peru","rank":49,"overall":62.11421833,"pc1":2.02155714,"pc2":-5.28518985,"topics":[68.66464351,61.16183713,74.45885802,69.6165076,79.78470383,45.6142881,49.59773296,51.92038973,67.40414033,52.91908213]},{"iso3":"PHL","economy":"Philippines","rank":53,"overall":61.04435546,"pc1":-14.18339716,"pc2":-21.20130047,"topics":[50.25142922,59.74343199,80.24007742,70.42268887,73.21922179,61.33911071,60.46191897,61.02296603,60.40011702,33.34259259]},{"iso3":"POL","economy":"Poland","rank":21,"overall":70.33072102,"pc1":21.38215466,"pc2":0.22099637,"topics":[80.45374504,65.15127837,84.38171156,70.30969728,76.7252641,70.5235986,56.29649221,61.15281363,61.30447159,77.0081378]},{"iso3":"PRT","economy":"Portugal","rank":24,"overall":69.92570116,"pc1":23.2268871,"pc2":3.99253588,"topics":[82.4363205,63.23338189,88.13417423,67.63318424,71.16774948,62.25435345,58.52808023,68.33452695,60.06894203,77.4662986]},{"iso3":"ROU","economy":"Romania","rank":22,"overall":70.17755503,"pc1":-3.06853303,"pc2":5.34113206,"topics":[86.30566578,67.20169167,80.48994051,67.45904963,81.22202584,69.97086596,64.58276799,67.56679584,65.25035532,51.72639176]},{"iso3":"RWA","economy":"Rwanda","rank":33,"overall":67.9388616,"pc1":16.55839281,"pc2":7.2230228,"topics":[86.7037037,69.62363114,74.25930603,62.39002377,72.96012938,47.47180847,67.78341297,69.48719956,53.95195333,74.75744767]},{"iso3":"WSM","economy":"Samoa","rank":82,"overall":49.76990724,"pc1":-23.88007291,"pc2":8.247605,"topics":[69.4702046,52.88251236,62.35154336,64.03221527,56.57139483,56.11185461,42.00821574,40.4631715,41.26629349,12.54166667]},{"iso3":"SEN","economy":"Senegal","rank":66,"overall":56.05313325,"pc1":4.24282024,"pc2":-12.3994307,"topics":[58.55778684,49.13020008,64.25375586,70.88983816,65.81781754,55.30661481,54.16669247,45.63277591,43.89823407,52.87761675]},{"iso3":"SRB","economy":"Serbia","rank":30,"overall":68.94552995,"pc1":-13.98697419,"pc2":11.08722608,"topics":[93.56704696,74.65867461,69.23507545,73.56668187,81.52848163,62.69008582,61.05925357,65.1751715,64.81339496,43.16143317]},{"iso3":"SYC","economy":"Seychelles","rank":78,"overall":51.72334759,"pc1":-27.24078209,"pc2":8.51199196,"topics":[73.16137566,52.58935524,63.94563767,60.74631599,68.30205736,49.38843405,59.53849729,35.68910908,36.56713803,17.30555556]},{"iso3":"SLE","economy":"Sierra Leone","rank":92,"overall":44.1933497,"pc1":-13.74405011,"pc2":-6.36089059,"topics":[52.98316231,46.33405626,49.93082179,66.1014931,57.70396042,34.79395396,40.67533999,40.25363628,26.81448028,26.34259259]},{"iso3":"SGP","economy":"Singapore","rank":2,"overall":77.3839197,"pc1":19.52108956,"pc2":9.58614327,"topics":[94.09259259,80.79858119,92.75790799,63.99342121,78.74082005,82.01837704,70.64020958,67.38016516,63.8412653,79.57585691]},{"iso3":"SVK","economy":"Slovak Republic","rank":14,"overall":72.31713027,"pc1":12.99416298,"pc2":6.31454401,"topics":[87.19215467,65.27617343,88.74832677,67.19937584,74.47373142,81.29305903,62.14863213,67.09392458,63.25322873,66.49269611]},{"iso3":"SVN","economy":"Slovenia","rank":15,"overall":71.45855646,"pc1":27.49178041,"pc2":-3.25366633,"topics":[79.74586952,66.62448692,77.59176976,67.66252887,75.80561332,82.2612603,57.07965972,59.74459808,65.53489776,82.53488038]},{"iso3":"SSD","economy":"South Sudan","rank":101,"overall":32.30279797,"pc1":-9.68488479,"pc2":-11.72734735,"topics":[40.65248843,30.44364249,21.49880563,48.46191397,32.84417075,46.22964032,40.07637527,25.4099564,22.7350605,14.67592593]},{"iso3":"ESP","economy":"Spain","rank":9,"overall":73.55414181,"pc1":19.41710261,"pc2":-3.74400731,"topics":[76.79487371,75.36397943,89.09169067,68.33268643,76.03604716,83.68046148,51.51654337,71.12967456,72.16617097,71.42929032]},{"iso3":"SWE","economy":"Sweden","rank":17,"overall":71.02854202,"pc1":16.07107258,"pc2":-4.35639016,"topics":[78.48619378,71.75981596,77.47018099,66.62115518,71.17000136,79.93946338,70.51887659,59.86621323,61.6016679,72.85185185]},{"iso3":"TWN","economy":"Taiwan, China","rank":19,"overall":70.85916478,"pc1":-11.88069279,"pc2":-17.97142678,"topics":[63.11450066,78.45864192,87.59579618,81.40959659,71.97980533,74.33814807,70.7330501,66.4952234,69.54820598,44.91867955]},{"iso3":"TJK","economy":"Tajikistan","rank":67,"overall":54.92932597,"pc1":-11.17554171,"pc2":-0.45997468,"topics":[71.23630401,52.89895266,53.52508025,66.28286464,79.91346044,52.5053302,52.69596798,40.8562412,39.90327043,39.4757879]},{"iso3":"TZA","economy":"Tanzania","rank":60,"overall":58.34502618,"pc1":-16.84994051,"pc2":0.37364939,"topics":[71.58053897,48.9976151,72.74837926,73.43277565,62.18882542,55.71827949,59.37772711,61.31647183,48.53156295,29.55808604]},{"iso3":"TLS","economy":"Timor-Leste","rank":99,"overall":36.18812598,"pc1":-23.89448533,"pc2":16.44969216,"topics":[63.05434303,48.78205137,47.95432381,55.19238512,29.65435245,40.34650189,27.41876768,34.20197165,15.27656284,0]},{"iso3":"TGO","economy":"Togo","rank":52,"overall":61.51899374,"pc1":13.84437649,"pc2":9.62662436,"topics":[85.76672566,58.15885326,62.97297625,66.31048797,66.6162605,49.63123379,59.3526768,56.32852315,41.66794074,68.38425926]},{"iso3":"TON","economy":"Tonga","rank":93,"overall":43.98160817,"pc1":-17.92416061,"pc2":5.26879984,"topics":[60.16511874,54.39550957,52.18605502,49.15433698,58.0353088,54.56273978,39.01391532,33.24393606,23.69606618,15.36309524]},{"iso3":"TTO","economy":"Trinidad and Tobago","rank":77,"overall":51.89080305,"pc1":9.91422665,"pc2":8.73471005,"topics":[72.17013889,43.36680796,64.94093623,65.85915106,68.95208914,42.42005583,24.88391084,42.0391347,43.95676393,50.31904187]},{"iso3":"TUN","economy":"Tunisia","rank":74,"overall":52.67924492,"pc1":-0.33291105,"pc2":25.56550542,"topics":[87.00801918,49.18084542,72.22132898,53.46490427,51.63972359,52.90877008,46.70510388,34.82863984,42.38635623,36.44875776]},{"iso3":"TKM","economy":"Turkmenistan","rank":89,"overall":46.31302556,"pc1":-18.05895657,"pc2":-13.30496621,"topics":[43.31845882,54.1052025,68.67144411,71.3678976,47.60254207,55.21533069,43.62205985,31.46003283,28.46636116,19.30092593]},{"iso3":"TUR","economy":"Türkiye","rank":35,"overall":67.71403082,"pc1":18.62772474,"pc2":5.83023742,"topics":[80.39616496,72.28118136,86.5484145,67.15004634,75.91861512,58.14376503,46.39848713,60.90705716,57.94114756,71.45542903]},{"iso3":"GBR","economy":"United Kingdom","rank":6,"overall":74.14210401,"pc1":10.5964656,"pc2":5.90494487,"topics":[91.31481481,70.7977978,82.46396262,73.38071338,84.58018769,72.69042046,60.6374564,66.04021739,69.46523374,70.05023579]},{"iso3":"USA","economy":"United States","rank":11,"overall":73.24462929,"pc1":16.37394345,"pc2":-6.08693707,"topics":[75.11554339,77.68818131,88.35558947,71.93728457,81.17650774,69.57962767,58.41231038,75.32111711,59.53021981,75.32991143]},{"iso3":"URY","economy":"Uruguay","rank":61,"overall":57.18944393,"pc1":4.65145981,"pc2":-17.24645588,"topics":[51.39620707,61.90532333,66.38324791,57.57506405,74.42739663,59.35763231,51.61115659,45.85171584,53.08044989,50.30624569]},{"iso3":"UZB","economy":"Uzbekistan","rank":31,"overall":68.81215885,"pc1":-8.59725625,"pc2":10.28237946,"topics":[90.72941472,77.83159834,75.66405889,70.46497405,74.25067676,64.89141133,70.67354335,60.6648974,52.76654732,50.1844663]},{"iso3":"VUT","economy":"Vanuatu","rank":88,"overall":46.96375676,"pc1":-5.54697406,"pc2":6.59005936,"topics":[67.64370663,46.91730097,52.52219827,58.32885305,57.010617,38.1378918,46.54633446,41.63754376,25.29296641,35.60015528]},{"iso3":"VNM","economy":"Viet Nam","rank":42,"overall":63.7993709,"pc1":-15.75527807,"pc2":5.14816046,"topics":[76.62133488,60.48889879,90.02696998,69.62738635,80.32068766,62.47751585,59.22139885,55.94023786,47.609686,35.65959282]},{"iso3":"PSE","economy":"West Bank and Gaza","rank":91,"overall":45.35408579,"pc1":-25.19032093,"pc2":14.63124429,"topics":[70.99410046,44.14043683,63.20757529,61.06871902,64.19368144,40.53149053,37.58627799,31.76388775,28.35561451,11.69907407]}],"explained":[34.60094703,16.36777027]}
+</script>
+<script>
+(() => {
+  "use strict";
+
+  const byId = (id) => document.getElementById(id);
+  const { topics, economies, explained } = JSON.parse(byId("pca-data").textContent);
+  const scatter = byId("pca-scatter");
+  const radar = byId("pca-radar");
+  const select = byId("pca-economy");
+  const low = Math.min(...economies.map(({ overall }) => overall));
+  const high = Math.max(...economies.map(({ overall }) => overall));
+  const ink = "#19303d";
+  const teal = "#096769";
+  const grid = "#dce7e8";
+  const format = (number) => number.toFixed(1).replace("-", "−");
+
+  function draw(parent, tag, attributes, label) {
+    const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [key, value] of Object.entries(attributes)) {
+      element.setAttribute(key, value);
+    }
+    if (label !== undefined) element.textContent = label;
+    parent.append(element);
+    return element;
+  }
+
+  function colour(score) {
+    const fraction = (score - low) / (high - low);
+    const start = [162, 196, 190];
+    const end = [9, 61, 83];
+    const channels = start.map((channel, i) => Math.round(
+      channel + fraction * (end[i] - channel)
+    ));
+    return `rgb(${channels.join(", ")})`;
+  }
+
+  byId("pca-gradient").style.background = `linear-gradient(90deg, ${colour(low)}, ${colour(high)})`;
+  byId("pca-low").textContent = format(low);
+  byId("pca-high").textContent = format(high);
+
+  // Use the same distance per score point on both component axes.
+  const limits = ["pc1", "pc2"].map((component) => 5 * Math.ceil(
+    (Math.max(...economies.map((economy) => Math.abs(economy[component]))) + 2) / 5
+  ));
+  const left = 48;
+  const right = 527;
+  const top = 13;
+  const bottom = 336;
+  const units = Math.min((right - left) / (2 * limits[0]),
+                         (bottom - top) / (2 * limits[1]));
+  const x = (value) => (left + right) / 2 + units * value;
+  const y = (value) => (top + bottom) / 2 - units * value;
+  const xMin = x(-limits[0]);
+  const xMax = x(limits[0]);
+  const yMin = y(limits[1]);
+  const yMax = y(-limits[1]);
+
+  const axis = draw(scatter, "g", { "aria-hidden": "true", "font-size": 12 });
+  for (let tick = -Math.floor(limits[0] / 10) * 10; tick <= limits[0]; tick += 10) {
+    draw(axis, "line", { x1: x(tick), x2: x(tick), y1: yMin, y2: yMax,
+      stroke: tick === 0 ? "#8aa5aa" : grid });
+    draw(axis, "text", { x: x(tick), y: yMax + 18, "text-anchor": "middle" }, tick);
+  }
+  for (let tick = -Math.floor(limits[1] / 10) * 10; tick <= limits[1]; tick += 10) {
+    draw(axis, "line", { x1: xMin, x2: xMax, y1: y(tick), y2: y(tick),
+      stroke: tick === 0 ? "#8aa5aa" : grid });
+    draw(axis, "text", { x: xMin - 8, y: y(tick) + 4, "text-anchor": "end" }, tick);
+  }
+  draw(axis, "rect", { x: xMin, y: yMin, width: xMax - xMin, height: yMax - yMin,
+    fill: "none", stroke: grid });
+  draw(axis, "text", { x: x(0), y: yMax + 40, "text-anchor": "middle", "font-size": 14 },
+    `PC1 (${format(explained[0])}% of variance)`);
+  draw(axis, "text", { transform: `translate(15,${y(0)}) rotate(-90)`,
+    "text-anchor": "middle", "font-size": 14 },
+    `PC2 (${format(explained[1])}% of variance)`);
+
+  const points = new Map();
+  let selected = economies.find((economy) => economy.rank === 1);
+  let shown;
+  for (const economy of economies) {
+    select.add(new Option(economy.economy, economy.iso3));
+    const point = draw(scatter, "g", {
+      class: "pca-point", role: "button", tabindex: "-1",
+      "aria-label": `${economy.economy}, overall score ${format(economy.overall)}`,
+      "aria-pressed": "false"
+    });
+    draw(point, "circle", { cx: x(economy.pc1), cy: y(economy.pc2), r: 5.1,
+      fill: colour(economy.overall), stroke: "white", "stroke-width": 0.85 });
+    point.addEventListener("pointerenter", () => showEconomy(economy));
+    point.addEventListener("pointerleave", () => showEconomy(selected));
+    point.addEventListener("click", () => chooseEconomy(economy));
+    point.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        chooseEconomy(economy);
+      }
+    });
+    points.set(economy.iso3, { economy, point });
+  }
+
+  const halo = draw(scatter, "circle", { r: 8, fill: "none", stroke: ink,
+    "stroke-width": 1.2, "pointer-events": "none", "aria-hidden": "true" });
+
+  function radarPosition(i, score) {
+    const angle = 2 * Math.PI * i / topics.length;
+    const radius = 139 * score / 100;
+    return [240 + radius * Math.sin(angle), 195 - radius * Math.cos(angle)];
+  }
+
+  function outline(values) {
+    return values.map((value, i) => radarPosition(i, value).join(",")).join(" ");
+  }
+
+  for (const tick of [25, 50, 75, 100]) {
+    draw(radar, "polygon", { points: outline(topics.map(() => tick)),
+      fill: "none", stroke: grid });
+  }
+  topics.forEach((topic, i) => {
+    const [x2, y2] = radarPosition(i, 100);
+    draw(radar, "line", { x1: 240, y1: 195, x2, y2, stroke: grid });
+    const [tx, ty] = radarPosition(i, 107);
+    const anchor = i === 0 || i === 5 ? "middle" : i < 5 ? "start" : "end";
+    const label = draw(radar, "text", { x: tx, y: ty - (i === 0 ? 12 : 0),
+      "text-anchor": anchor, "font-size": 13 });
+    topic.split(" ").forEach((word, j) => {
+      draw(label, "tspan", { x: tx, dy: j === 0 ? 0 : 15 }, word);
+    });
+  });
+
+  const trace = draw(radar, "polygon", { fill: "#096769", "fill-opacity": 0.12,
+    stroke: teal, "stroke-width": 2, "stroke-linejoin": "round" });
+  for (const tick of [0, 25, 50, 75, 100]) {
+    const [, ty] = radarPosition(0, tick);
+    draw(radar, "text", { x: 247, y: ty + 4, "font-size": 10, stroke: "white",
+      "stroke-width": 3, "paint-order": "stroke" }, tick);
+  }
+  const vertices = topics.map(() => {
+    const vertex = draw(radar, "circle", { r: 3.7, fill: teal, stroke: "white" });
+    return { vertex, title: draw(vertex, "title", {}) };
+  });
+
+  function showEconomy(economy) {
+    if (economy === shown) return;
+    shown = economy;
+    halo.setAttribute("cx", x(economy.pc1));
+    halo.setAttribute("cy", y(economy.pc2));
+    byId("pca-economy-name").textContent = economy.economy;
+    byId("pca-economy-summary").textContent =
+      `Rank ${economy.rank} · Overall ${format(economy.overall)} · ` +
+      `PC1 ${format(economy.pc1)} · PC2 ${format(economy.pc2)}`;
+    radar.setAttribute("aria-label", `${economy.economy} topic scores. ` +
+      topics.map((topic, i) => `${topic} ${format(economy.topics[i])}`).join(", "));
+    trace.setAttribute("points", outline(economy.topics));
+    vertices.forEach(({ vertex, title }, i) => {
+      const value = economy.topics[i];
+      const [cx, cy] = radarPosition(i, value);
+      vertex.setAttribute("cx", cx);
+      vertex.setAttribute("cy", cy);
+      title.textContent = `${topics[i]}: ${format(value)}`;
+    });
+  }
+
+  function chooseEconomy(economy) {
+    points.get(selected.iso3).point.setAttribute("aria-pressed", "false");
+    selected = economy;
+    points.get(economy.iso3).point.setAttribute("aria-pressed", "true");
+    select.value = economy.iso3;
+    showEconomy(economy);
+  }
+
+  select.addEventListener("change", () => chooseEconomy(points.get(select.value).economy));
+  chooseEconomy(selected);
+})();
+
+</script>
+
+
+
+<!-- code folding -->
+
+
+
+</body>
+</html>

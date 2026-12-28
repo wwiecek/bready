@@ -1,4 +1,4 @@
-"""Assemble the public site from the four standalone reports, from project root."""
+"""Assemble the public site from the standalone reports, from project root."""
 
 from html import escape
 from pathlib import Path
@@ -11,6 +11,7 @@ pages = {
     "": ("Sensitivity analysis", "sensitivity-report.html"),
     "weights/": ("Exploration of weights", "replication/weights.html"),
     "weight-wheel/": ("Weight wheel", "replication/weight-wheel.html"),
+    "pca/": ("PCA", "website/pca/pca.html"),
 }
 local_links = {
     "review.html": "replication/",
