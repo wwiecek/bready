@@ -1,0 +1,256 @@
+---
+title: "Business environment and economic growth"
+subtitle: "Data coverage and comparability"
+format:
+  html:
+    embed-resources: true
+    toc: true
+    theme: default
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+library(tidyverse)
+library(knitr)
+
+read_table <- function(path) readRDS(file.path("data/processed", paste0(path, ".rds")))
+db <- read_table("coverage/db-topics")
+br <- read_table("coverage/br-scores")
+macro <- read_table("coverage/macro-year")
+wdi <- read_table("coverage/wdi-year")
+matches <- read_table("coverage/forward-matches")
+runs <- read_table("coverage/consecutive-scores")
+overlap <- read_table("coverage/growth-overlap")
+economies <- read_table("coverage/economy-crosswalk")
+pillar_scores <- read_table("bready/scores") |>
+  filter(level == "pillar_score") |>
+  distinct(edition, economy_id)
+both_br <- sum(count(pillar_scores, economy_id)$n == 2)
+snapshot <- read_csv("data/raw/manifest.csv", show_col_types = FALSE)
+
+coverage_plot <- function(data, year, label, step) {
+  ggplot(data, aes(x = {{ year }}, y = fct_rev(factor({{ label }})))) +
+    geom_tile(aes(fill = economies), colour = "white", linewidth = .2) +
+    geom_text(aes(label = economies, colour = economies >= 135), size = 2.35,
+              show.legend = FALSE) +
+    scale_fill_gradient(low = "#f3f5f4", high = "#14615e",
+                        name = "Economies", limits = c(0, 220)) +
+    scale_colour_manual(values = c("FALSE" = "#243737", "TRUE" = "white")) +
+    scale_x_continuous(breaks = step, expand = expansion(add = .5)) +
+    labs(x = NULL, y = NULL) +
+    theme_minimal(base_size = 11) +
+    theme(panel.grid = element_blank(), legend.position = "bottom")
+}
+```
+
+Sources were retrieved through `r max(snapshot$retrieved)`. The tables count
+non-missing numeric observations and exclude city rows and regional aggregates.
+The full counts, source files and dictionaries are indexed in the
+[project guide](README.md).
+
+## Doing Business
+
+The archived workbook has observations for all 17 report editions, DB2004
+through DB2020. The primary extract uses its **DB21 Data** sheet, which contains
+the latest historical revisions, including changes from the irregularities
+review and updates to the Paying Taxes and Trading across Borders case studies.
+The same workbook contains the earlier **DB20 Data** vintage. Both are
+available, with the method written in each source header retained. The label
+DB21 refers to the workbook vintage and methodology, with historical
+observations ending at DB2020.
+[Historical workbook and revision files](https://archive.doingbusiness.org/en/data) ·
+[December 2020 irregularities review](https://thedocs.worldbank.org/en/doc/791761608145561083-0050022020/original/DBDataIrregularitiesReviewDec2020.pdf)
+
+```{r}
+#| fig-width: 11
+#| fig-height: 4.2
+#| fig-alt: "Doing Business topic counts by edition. Several topics have no scores in early editions."
+coverage_plot(db, edition, topic, 2004:2020)
+```
+
+Where two definitions coexist, the plot counts an economy once. Three topics
+have scores in DB2004. Getting Electricity first has scores in DB2010, and
+2010 is the first edition with scores for all ten topics in the historical
+workbook. These are archive counts. The World Bank back-calculated some earlier
+years and revised information after publication.
+[Doing Business data notes](https://archive.doingbusiness.org/en/methodology/methodology-note)
+
+The workbook separates overall scores under the DB10–14, DB15 and DB17–21
+methods. It also separates topic scores wherever its headers identify old and
+new methods. Construction permits, electricity, property, cross-border trade
+and contracts have DB2016 method changes. Credit and minority investor
+protection have DB2015 changes. Paying Taxes gains postfiling measures with
+DB2017. Starting a Business and Resolving Insolvency each have one score column
+in the archive. For the consecutive-year counts below, the audit splits them
+conservatively at DB2017 and DB2015 respectively, reflecting changes to gender
+coverage and the insolvency framework. Column labels and these two splits set
+the audit's comparability blocks. Revisions and other changes within a block
+can still affect a particular measure.
+[DB2017 data notes](https://archive.doingbusiness.org/en/reports/global-reports/doing-business-2017) ·
+[DB2015 changes](https://archive.doingbusiness.org/content/dam/doingBusiness/media/Annual-Reports/English/DB15-Chapters/DB15-What-is-Changing.pdf)
+
+The calendar year associated with a DB edition is generally one year earlier
+than its label. The audit uses that year for most topics, anchored at June 1
+through DB2018 and May 1 for DB2019–20. Paying Taxes uses the preceding
+calendar year, for example 2018 for DB2020. Overall scores combine measures
+with different reference periods and use the general DB anchor.
+[Data revisions](https://archive.doingbusiness.org/en/data/data-revisions) ·
+[DB2020 reference periods](https://archive.doingbusiness.org/en/about-us/faq)
+
+## B-READY
+
+Both published score workbooks contain ten topic scores, three overall pillar
+scores and the 30 topic–pillar scores per economy. The 2024 edition covers 50
+economies and the 2025 edition covers 101, with `r both_br` appearing in
+both. The reported workbook levels also include categories, subcategories and
+individual indicator contributions. The overall mean used in the coverage
+examples is calculated from the three published pillars.
+
+```{r}
+br |>
+  mutate(topic = coalesce(topic, "All topics"),
+         measure = case_when(
+           level == "topic_score" ~ "Topic score",
+           level == "derived_overall_score" ~ "Derived overall mean",
+           TRUE ~ str_c("Pillar ", pillar)
+         ),
+         column = str_c(edition, " ", measure)) |>
+  select(topic, column, economies) |>
+  pivot_wider(names_from = column, values_from = economies, names_sort = TRUE) |>
+  arrange(topic != "All topics", topic) |>
+  kable(caption = "Number of economies with each score", na = "")
+```
+
+Expert consultations refer to 1 May 2023 for the 2024 edition and
+1 September 2024 for the 2025 edition. Enterprise Survey inputs can refer to
+different years and can be reused across editions. The 2025 reproducibility
+file includes the survey year in its economy identifiers. Changes between
+editions can reflect survey timing, methodology revisions and differences
+in coverage. The audit treats the editions as separate score definitions.
+[2024 report](https://documents1.worldbank.org/curated/en/099121725103517211/pdf/P178471-e715c841-b979-4c4b-bf43-4c85c902eea5.pdf) ·
+[2025 report](https://documents1.worldbank.org/curated/en/099122925140531373/pdf/P178471-62c5108c-22a1-4d37-8fc0-2ee5ec06ab9f.pdf) ·
+[Methodology changes](https://www.worldbank.org/en/businessready/about-us/project-milestones)
+
+Possible comparisons are thematic. Starting a Business overlaps Business
+Entry. Construction Permits and Registering Property overlap Business
+Location. Getting Electricity overlaps part of Utility Services. Getting
+Credit overlaps part of Financial Services, and Protecting Minority Investors
+is related to parts of the framework around firms and capital markets.
+Trading across Borders, Paying Taxes, Enforcing Contracts and Resolving
+Insolvency have counterparts in International Trade, Taxation, Dispute
+Resolution and Business Insolvency. B-READY's Labour and Market Competition
+scores have no direct counterpart among the ten ranked Doing Business
+topics. Doing Business did collect labour regulation measures separately.
+Doing Business has no B-READY pillar equivalents.
+[Doing Business topics](https://archive.doingbusiness.org/en/data) ·
+[B-READY methodology](https://www.worldbank.org/en/businessready/methodology)
+
+## Macroeconomic coverage
+
+```{r}
+#| fig-width: 13
+#| fig-height: 5.5
+#| fig-alt: "Economy counts for macroeconomic outcomes by calendar year and source."
+macro |>
+  mutate(label = str_c(series, " · ", str_replace_all(outcome, "_", " "))) |>
+  coverage_plot(year, label, seq(1990, max(macro$year), by = 2))
+```
+
+```{r}
+wdi |>
+  filter(economies > 0) |>
+  summarise(`First year` = min(year), `Latest year` = max(year),
+            `Economies in latest year` = economies[which.max(year)], .by = variable) |>
+  left_join(select(read_table("dictionary/wdi"), variable, original_name),
+            by = "variable") |>
+  select(Series = variable, Indicator = original_name, everything()) |>
+  arrange(Series) |>
+  kable(caption = "Verified WDI indicators and coverage")
+```
+
+The PWT workbook covers 1950–2023. Outcome tables begin in 1990. ILOSTAT's
+nationally reported employment estimates provide observations beyond 2023.
+Employment growth keeps source codes separate and respects flagged breaks.
+The modelled ILO release, which includes projections, is available separately
+in the ILOSTAT extract and supplies no growth endpoints. The macro sources can
+include provider estimates. See the dictionaries for the underlying definitions.
+[PWT 11.0](https://www.rug.nl/ggdc/productivity/pwt/) ·
+[ILOSTAT bulk downloads](https://ilostat.ilo.org/data/bulk/) ·
+[WDI source](https://databank.worldbank.org/source/world-development-indicators)
+
+## Forward growth matches
+
+Counts require an economy identifier, a numeric score and two positive
+levels exactly 1, 3, 5 or 10 calendar years apart. The start year is the
+reference-year convention above, the expert reference year for B-READY.
+GDP in the base year covers the whole year. A match can start before a report
+was published or span years for which no intermediate observations are
+available. The resulting counts measure endpoint availability.
+
+```{r}
+matches |>
+  filter(level %in% c("overall_score", "derived_overall_score"),
+         outcome %in% c("gdp_ppp", "gdp", "tfp", "employment")) |>
+  mutate(Score = if_else(project == "Doing Business", methodology,
+                         str_c("B-READY ", release, " overall mean")),
+         count = str_c(economies, " / ", economy_years)) |>
+  select(Score, Source = series, Outcome = outcome, horizon, count) |>
+  pivot_wider(names_from = horizon, values_from = count, names_sort = TRUE) |>
+  arrange(Score, Source, Outcome) |>
+  kable(caption = "Matched economies / economy-years for selected outcomes")
+```
+
+`coverage/forward-matches.csv` contains the complete counts, including
+individual score columns and indicators. Distinct economies and economy-years
+are counted once per score and outcome combination, even where multiple ILO
+surveys cover the same economy-year. The economy crosswalk retains original
+codes and identifies aliases, cities, aggregates and unmatched records.
+
+## Runs of consecutive scores
+
+```{r}
+runs |>
+  filter(project == "Doing Business") |>
+  transmute(Score = original_name, Method = methodology,
+            `5 or more` = at_least_5, `10 or more` = at_least_10,
+            `15 or more` = at_least_15,
+            `Longest run` = max_consecutive) |>
+  kable(caption = "Doing Business economies with runs inside one methodology block")
+```
+
+No B-READY edition provides a five-year run. The table counts consecutive
+numeric observations within the documented blocks and is an upper bound on
+runs after finer checks of case-study definitions or data revisions.
+
+## GDP and productivity growth on overlap
+
+```{r}
+overlap |>
+  summarise(`Economy-years` = n(), Economies = n_distinct(economy_id),
+            `Median absolute gap (pp)` = round(median(abs(difference_pp)), 3),
+            `Gaps of 2 pp or more` = sum(flagged), .by = comparison) |>
+  rename(Comparison = comparison) |>
+  kable()
+```
+
+The comparison uses one-year backward log growth on the same calendar
+years. Two percentage points is a descriptive flag. GDP levels and GDP per
+worker come from different national accounts and employment inputs. The full
+matched values and flags are in `coverage/growth-overlap.csv`. The collected
+sources provide national-accounts TFP through PWT, so there is no independent
+TFP series for this check.
+
+## What the data support
+
+Doing Business offers the longer historical panel. Overall-score comparisons
+should stay within one scoring method. Individual topics can support longer
+runs, subject to their own definitions and case-study changes. WDI supplies
+later GDP outcomes than PWT. PWT productivity, hours and capital outcomes
+therefore have shorter forward coverage for recent Doing Business editions.
+B-READY offers detailed cross-sectional coverage. Its two editions have
+limited comparable longitudinal information, and their reference years leave
+little follow-up in WDI and none for PWT TFP at the requested forward
+horizons. The displayed matches use revised historical snapshots.

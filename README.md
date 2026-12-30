@@ -10,6 +10,14 @@ uses those scores to measure how rankings respond to removing components or
 varying weights. Source archives and intermediate scores are kept locally
 under `inputs/` and `data/`.
 
+## Historical business environment and growth data
+
+The [data guide](growth/README.md) covers B-READY 2024 and 2025, Doing
+Business DB2004–DB2020, WDI, Penn World Table and ILOSTAT. The
+[coverage report](growth/coverage.html) documents the available years,
+methodology changes and matches to growth outcomes. The new workflow stores
+source files under `data/raw/` and CSV and RDS tables under `data/processed/`.
+
 ## Update the website
 
 Run these commands from the RStudio project root. With the replication scores
